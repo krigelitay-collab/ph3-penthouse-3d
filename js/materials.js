@@ -29,6 +29,8 @@ export function createMaterials(renderer) {
     ceramicWhite: S({ color: '#f4f3f0', roughness: 0.15 }),
     water: new THREE.MeshPhysicalMaterial({ color: '#bfe3ea', roughness: 0.02, transparent: true, opacity: 0.55 }),
     emit: S({ color: '#fff3df', emissive: '#ffdcae', emissiveIntensity: 2 }),
+    sheer: S({ color: '#f1eadf', roughness: 1, side: THREE.DoubleSide }),
+    duvet: S({ color: '#eee8de', roughness: 0.95 }),
     fallback: S({ color: '#ff00ff' }),
   });
   for (let i = 1; i <= 4; i++) m['art' + i] = S({ color: '#ffffff', roughness: 0.85 });
@@ -40,6 +42,16 @@ export function createMaterials(renderer) {
   return m;
 }
 
+// Alpha-tested foliage: a canvas stores transparent texels as black, so mip-maps pull a dark/pale rim around
+// every leaf. Copy the pixels into a data texture whose transparent texels carry the average leaf colour.
+export function foliageTexture(c) {
+  const w = c.width, h = c.height, src = c.getContext('2d').getImageData(0, 0, w, h).data, out = new Uint8Array(w * h * 4);
+  let R = 0, G = 0, B = 0, n = 0; for (let i = 0; i < src.length; i += 4) if (src[i + 3] > 200) { R += src[i]; G += src[i + 1]; B += src[i + 2]; n++; }
+  R = R / n * 0.82; G = G / n * 0.82; B = B / n * 0.82;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, o = ((h - 1 - y) * w + x) * 4, a = src[i + 3], k = a / 255; out[o] = src[i] * k + R * (1 - k); out[o + 1] = src[i + 1] * k + G * (1 - k); out[o + 2] = src[i + 2] * k + B * (1 - k); out[o + 3] = a; }
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+
 function leafTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   let sd = kind === 'olive' ? 17 : 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -47,7 +59,7 @@ function leafTex(kind) {
     g.save(); g.translate(x, y); g.rotate(ang);
     const gr = g.createLinearGradient(0, -wid, 0, wid); gr.addColorStop(0, col[0]); gr.addColorStop(0.5, col[1]); gr.addColorStop(1, col[2]);
     g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(len * 0.3, -wid, len * 0.75, -wid * 0.9, len, 0); g.bezierCurveTo(len * 0.75, wid * 0.9, len * 0.3, wid, 0, 0); g.fill();
-    if (rib) { g.strokeStyle = 'rgba(220,235,190,.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, 0); g.lineTo(len * 0.95, 0); g.stroke();
+    if (rib) { g.strokeStyle = 'rgba(190,212,150,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, 0); g.lineTo(len * 0.95, 0); g.stroke();
       g.strokeStyle = 'rgba(220,235,190,.18)'; g.lineWidth = 1; for (let t = 0.15; t < 0.9; t += 0.12) { g.beginPath(); g.moveTo(len * t, 0); g.lineTo(len * (t + 0.08), -wid * 0.7); g.moveTo(len * t, 0); g.lineTo(len * (t + 0.08), wid * 0.7); g.stroke(); } }
     g.restore();
   };
@@ -64,7 +76,7 @@ function leafTex(kind) {
       leaf(x, y, 58 + r() * 26, 8 + r() * 3, a, c1, false);
     }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  return foliageTexture(c);
 }
 
 // ---- texture loading (fetch -> ImageBitmap, works inside the sandboxed artifact frame) ----
@@ -79,7 +91,9 @@ async function bitmap(url) {
 export function loadTex(name, onProgress) {
   if (cache.has(name)) return cache.get(name);
   const p = (async () => {
-    const [a, n] = await Promise.all([bitmap(`assets/tex/${name}.jpg`), bitmap(`assets/tex/${name}_n.jpg`).catch(() => null)]);
+    // the plank textures end in a few black rows, which showed up as a black line across the floor at every tile
+    const trim = async bm => bm && /_floor$|_deck$/.test(name) ? createImageBitmap(bm, 0, 0, bm.width, bm.height - 8) : bm;
+    const [a, n] = await Promise.all([bitmap(`assets/tex/${name}.jpg`).then(trim), bitmap(`assets/tex/${name}_n.jpg`).then(trim).catch(() => null)]);
     const mk = (img, srgb) => { if (!img) return null; const t = new THREE.Texture(img); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
     onProgress && onProgress(name);
     return { map: mk(a, true), normal: mk(n, false) };
@@ -138,11 +152,16 @@ export async function applyStyle(mats, style) {
   copy('skirting', 'wall', style.id === 'noir' ? 0.7 : 0.92);
   copy('entryDoor', 'wood2', 0.7);
   copy('roof', 'facade', 0.95);
+  copy('duvet', 'bedding', 1); mats.duvet.color.lerp(new THREE.Color(style.id === 'noir' ? '#8c8378' : '#ffffff'), 0.45);
+  mats.sheer.color.set(style.id === 'noir' ? '#7d7266' : '#f1eadf');
   mats.ceramic.needsUpdate = true;
   for (let i = 1; i <= 4; i++) { const old = mats['art' + i].map; mats['art' + i].map = artTexture(style.palette, i + style.id.length * 3); mats['art' + i].needsUpdate = true; old && old.dispose(); }
 }
 
-export function setNight(mats, f) {
-  mats.lampShade.emissiveIntensity = 0.05 + f * 2.2;
-  mats.emit.emissiveIntensity = 0.2 + f * 3.2;
+// f: 0 day .. 1 night; day: extra glow for lamps that are on by day (indoor views)
+export function setNight(mats, f, day = 0) {
+  mats.lampShade.emissiveIntensity = 0.05 + day * 0.3 * (1 - f) + f * 2.2;
+  mats.emit.emissiveIntensity = 0.2 + day * 1.6 * (1 - f) + f * 3.2;
+  // at night the panes would mirror the bright studio environment as a grey film: let the city through
+  mats.glass.envMapIntensity = 1.6 - 1.45 * f; mats.glass.opacity = 0.16 - 0.09 * f; mats.glassRail.envMapIntensity = 1 - 0.85 * f; mats.glassRail.opacity = 0.2 - 0.1 * f;
 }

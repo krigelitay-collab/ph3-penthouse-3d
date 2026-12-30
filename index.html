@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--accent:#c9a77c;--ink:#f4efe8;--mute:rgba(244,239,232,.66);--glass:rgba(18,17,16,.58);--line:rgba(255,255,255,.12);--r:16px}
+:root{color-scheme:dark;--accent:#c9a77c;--ink:#f4efe8;--mute:rgba(244,239,232,.66);--glass:rgba(20,18,16,.74);--line:rgba(255,255,255,.12);--r:16px}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0c0b;color:var(--ink);font:16px/1.5 Assistant,system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
@@ -110,14 +110,14 @@ body.panel-closed #panel-toggle{display:grid}
 .rl:hover{transform:scale(1.07);border-color:var(--accent)}
 .rl b{font:500 15px 'Frank Ruhl Libre',serif}
 .rl span{font-size:13px;color:var(--accent);font-weight:700}
-.rl small{font-size:13px;color:rgba(255,255,255,.7);direction:ltr}
+.rl small{font-size:13px;color:rgba(255,255,255,.78)}
 
 /* walk HUD */
 #roomchip,#mini,#joy,#walkhint,#tourbar,#caption{display:none}
 body[data-mode=walk] #roomchip,body[data-mode=tour] #roomchip{display:flex}
 #roomchip{white-space:nowrap;position:fixed;top:18px;left:50%;transform:translate(-50%,-8px);z-index:5;gap:10px;align-items:baseline;padding:10px 16px;opacity:0;transition:.35s}
 #roomchip.show{opacity:1;transform:translate(-50%,0)}
-#roomchip b{font:500 20px 'Frank Ruhl Libre',serif}#roomchip span{color:var(--accent);font-weight:700}#roomchip small{color:var(--mute);direction:ltr}
+#roomchip b{font:500 20px 'Frank Ruhl Libre',serif}#roomchip span{color:var(--accent);font-weight:700}#roomchip small{color:var(--mute)}
 body[data-mode=walk] #mini,body[data-mode=tour] #mini{display:block}
 #mini{position:fixed;bottom:86px;inset-inline-start:18px;z-index:5;width:240px;height:131px;cursor:crosshair;padding:0}
 body[data-mode=tour] #mini{bottom:200px}
@@ -126,8 +126,12 @@ body[data-mode=tour] #mini{bottom:200px}
 #joy{position:fixed;bottom:90px;inset-inline-end:28px;z-index:7;width:120px;height:120px;border-radius:50%;touch-action:none}
 #joy i{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.85)}
 body[data-mode=walk] #walkhint{display:block}
-#walkhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:5;padding:18px 22px;text-align:center;opacity:0;transition:.4s;pointer-events:none;max-width:90vw}
-#walkhint.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#walkhint{position:fixed;left:50%;bottom:92px;transform:translate(-50%,10px);z-index:5;padding:12px 20px;text-align:center;opacity:0;transition:.4s;pointer-events:none;max-width:90vw}
+#walkhint.show{opacity:1;transform:translate(-50%,0)}
+body[data-mode=walk] #brand .stats,body[data-mode=tour] #brand .stats,body[data-mode=walk] #brand .loc,body[data-mode=tour] #brand .loc{display:none}
+body[data-mode=walk] #brand h1,body[data-mode=tour] #brand h1{font-size:20px;margin:0}
+body[data-mode=walk] #brand,body[data-mode=tour] #brand{padding:11px 16px}
+#rooms small{opacity:.65}
 #walkhint kbd{display:inline-block;min-width:28px;padding:2px 7px;margin:0 2px;border-radius:6px;background:rgba(255,255,255,.14);font:600 14px Assistant;direction:ltr}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:4;display:none}
 body[data-mode=walk] #cross{display:block}
@@ -146,7 +150,7 @@ body[data-mode=tour] #caption{display:block}
 #caption h2{font:500 44px/1.05 'Frank Ruhl Libre',serif;margin:2px 0 8px}
 #caption .meta{display:flex;gap:14px;align-items:baseline}
 #caption .carea{font:500 24px 'Frank Ruhl Libre',serif;color:var(--accent)}
-#caption .cdim{color:var(--mute);direction:ltr}
+#caption .cdim{color:var(--mute)}
 #caption p{margin:8px 0 0;color:rgba(244,239,232,.85)}
 
 /* style wipe */
@@ -207,6 +211,10 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
   #mini{width:180px;height:98px;bottom:80px}
   #caption{bottom:140px}#caption h2{font-size:32px}
   #disc{display:none}
+  .rl{padding:3px 6px;border-radius:8px;backdrop-filter:none}.rl b{font-size:12px}.rl span{font-size:11px}.rl small{display:none}
+  .rl.sm{padding:2px 5px}.rl.sm b{font-size:11px}.rl.sm span{display:none}.rl.mini b{font-size:10px}
+  body[data-mode=plan] #filmbtn,body[data-mode=plan] #brand .loc,body[data-mode=plan] #brand .stats{display:none}body[data-mode=plan] #brand{padding:8px 14px;top:10px}body[data-mode=plan] #brand h1{font-size:18px;margin:0}
+  #walkhint{bottom:220px;width:max-content;max-width:86vw}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
 </style>
@@ -245,6 +253,10 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
     <div class="row" id="season" style="margin-top:8px"><button class="chip on" data-s="summer">קיץ</button><button class="chip" data-s="winter">חורף</button></div>
   </section>
   <section>
+    <h3>מעבר לחדר</h3>
+    <div class="row" id="rooms"></div>
+  </section>
+  <section>
     <h3>תצוגה</h3>
     <div class="row"><button class="chip on" id="furn" aria-pressed="true">ריהוט</button></div>
     <h3 style="margin-top:14px">סידור הדירה</h3>
@@ -279,7 +291,7 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
 <canvas id="mini" class="glass" width="240" height="131" aria-label="מפה מוקטנת: לחיצה מעבירה לחדר"></canvas>
 <div id="joy" class="glass" aria-hidden="true"><i></i></div>
 <div id="cross"></div>
-<div id="walkhint" class="glass"><div style="font:500 22px 'Frank Ruhl Libre',serif;margin-bottom:6px">הליכה חופשית</div><span class="kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> תנועה · עכבר להסתכלות · <kbd>Shift</kbd> מהר · <kbd>Esc</kbd> שחרור העכבר</span><span class="tc">ג׳ויסטיק לתנועה · גרירה להסתכלות</span><br>דלתות נפתחות כשמתקרבים</div>
+<div id="walkhint" class="glass"><div style="font:500 18px 'Frank Ruhl Libre',serif;margin-bottom:4px">הליכה חופשית</div><span class="kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> תנועה · עכבר להסתכלות · <kbd>Shift</kbd> מהר · <kbd>Esc</kbd> שחרור העכבר</span><span class="tc">ג׳ויסטיק לתנועה · גרירה להסתכלות</span><br>דלתות נפתחות כשמתקרבים</div>
 
 <div id="tourbar" class="glass"><button id="tprev">הקודם</button><div id="tdots"></div><button id="tpause">עצירה</button><button id="tnext">הבא</button><button id="texit">יציאה</button></div>
 <div id="caption" class="glass"><div class="cnum"></div><h2></h2><div class="meta"><span class="carea"></span><span class="cdim"></span></div><p></p></div>
