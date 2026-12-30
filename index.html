@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>פנטהאוז PH3 · הדמיה תלת־ממדית</title>
+<meta name="claude:search" content="הדמיית תלת־ממד אינטראקטיבית של פנטהאוז 6 חדרים בקומה 22, בנויה לפי מידות תוכנית המכר. אפשר להסתובב במבט־על, לעבור לתוכנית קומה עם שמות ושטחים, ללכת בתוך הדירה עם WASD ועכבר, ולצאת לסיור וירטואלי אוטומטי. מחליפים בין שלושה סגנונות עיצוב (יפנדי, ים־תיכוני מודרני, נואר יוקרתי) ובין שעות היום, עם נוף העיר מסביב, וצופים בשני סרטים: סרט הדמיה יוקרתי של כ־50 שניות בעיצוב יפנדי, שכולו צילומי פנים של כל חדרי הדירה, וסרט הליכה קצר בעיצוב הכהה. Interactive 3D apartment walkthrough, virtual tour, floor plan viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--accent:#c9a77c;--ink:#f4efe8;--mute:rgba(244,239,232,.66);--glass:rgba(18,17,16,.58);--line:rgba(255,255,255,.12);--r:16px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0c0b;color:var(--ink);font:16px/1.5 Assistant,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.labels{position:fixed;inset:0;z-index:1;direction:ltr}
+.labels>*{left:0;top:0}
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+
+/* brand */
+#brand{position:fixed;top:18px;inset-inline-start:18px;z-index:5;padding:14px 18px 14px;max-width:min(380px,calc(100vw - 36px))}
+#brand h1{font:500 30px/1.05 'Frank Ruhl Libre',serif;margin:0 0 4px;letter-spacing:-.01em}
+#brand .loc{color:var(--mute);font-size:14px}
+#brand .stats{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap}
+#brand .stats div{display:flex;flex-direction:column}
+#brand .stats b{font:500 22px/1 'Frank Ruhl Libre',serif;color:var(--accent)}
+#brand .stats span{font-size:13px;color:var(--mute)}
+
+
+/* film */
+#filmbtn{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px}
+#filmbtn button{display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;font-weight:600;font-size:15px;min-height:40px;background:none;border:1px solid transparent;color:inherit;cursor:pointer}
+#filmbtn button.sub{padding:6px 14px;font-weight:500;font-size:14px;opacity:.8}
+#filmbtn i{width:32px;height:32px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:#15120f}
+#filmbtn button:hover{border-color:var(--accent);opacity:1}
+body[data-mode=walk] #filmbtn,body[data-mode=tour] #filmbtn{display:none}
+#film{position:fixed;inset:0;z-index:30;background:#000;display:none;opacity:0;transition:opacity .5s}
+#film.show{display:block}#film.on{opacity:1}
+#film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#film .shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,0) 38%),linear-gradient(to bottom,rgba(0,0,0,.45),rgba(0,0,0,0) 22%);pointer-events:none}
+#film .ft{position:absolute;inset-inline-start:5vw;bottom:9vh;color:#fff;max-width:640px}
+#film .ft small{display:block;font-size:14px;letter-spacing:.02em;color:rgba(255,255,255,.75)}
+#film .ft h2{font:500 clamp(34px,5vw,64px)/1.05 'Frank Ruhl Libre',serif;margin:6px 0 4px;transition:opacity .6s,transform .6s}
+#film .ft p{margin:0;font-size:17px;color:rgba(255,255,255,.85);transition:opacity .6s}
+#film .ft.swap h2,#film .ft.swap p{opacity:0;transform:translateY(8px)}
+#film .fx{position:absolute;top:18px;inset-inline-end:18px;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:22px;border:1px solid rgba(255,255,255,.25)}
+#film .fbg{position:absolute;inset:-40px;display:none;background:#0d0b09 url(assets/film/poster_lux.jpg) center/cover;filter:blur(36px) brightness(.45)}
+#film.portrait .fbg{display:block}
+#film.portrait video{object-fit:contain}
+@media (max-aspect-ratio:10/16){#film.portrait video{object-fit:cover}}
+#film.portrait .ft,#film.portrait .shade{display:none}
+#film .fmute{display:none;position:absolute;top:18px;inset-inline-end:200px;height:44px;padding:0 16px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.25);font-size:14px}
+#film.portrait .fmute{display:block}
+#film .fbar{position:absolute;left:5vw;right:5vw;bottom:4vh;height:3px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}
+#film .fbar i{display:block;height:100%;width:0;background:var(--accent)}
+#film .fsnd{position:absolute;top:18px;inset-inline-end:72px;height:44px;padding:0 16px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.25);font-size:14px}
+@media (max-width:900px){#filmbtn{top:auto;bottom:84px;left:auto;right:10px;transform:none}body:not(.panel-closed) #filmbtn{display:none}}
+
+@media (max-width:900px){
+  body[data-mode=walk] #brand,body[data-mode=tour] #brand{display:none}
+  #tdots{display:none}
+  #tourbar{max-width:calc(100vw - 20px)}
+  #tourbar button{padding:8px 11px}
+}
+#walkhint .tc{display:none}
+@media (pointer:coarse){#walkhint .kb{display:none}#walkhint .tc{display:inline}}
+body.rec>*:not(#c):not(.labels){display:none!important}
+body.rec .rl{padding:9px 14px;border-radius:12px}body.rec .rl b{font-size:22px}body.rec .rl span{font-size:18px}body.rec .rl small{font-size:15px}body.rec .rl.sm b{font-size:17px}body.rec .rl.sm span{font-size:15px}
+/* side panel */
+#panel{position:fixed;top:18px;inset-inline-end:18px;bottom:96px;width:300px;z-index:5;padding:16px;display:flex;flex-direction:column;gap:16px;overflow:auto;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+body.panel-closed #panel{transform:translateX(-340px);opacity:0;pointer-events:none}
+#panel h3{font:600 13px/1 Assistant;margin:0 0 10px;color:var(--mute)}
+#styles{display:grid;gap:10px}
+.card{display:grid;grid-template-columns:86px 1fr;grid-template-rows:auto auto 1fr;column-gap:12px;text-align:start;padding:8px;border-radius:12px;border:1px solid transparent;transition:background .2s,border-color .2s}
+.card:hover{background:rgba(255,255,255,.06)}
+.card.on{border-color:var(--accent);background:rgba(255,255,255,.08)}
+.card img{grid-row:1/4;width:86px;height:64px;object-fit:cover;border-radius:8px}
+.card .cn{font:500 18px/1.15 'Frank Ruhl Libre',serif}
+.card .ce{font-size:13px;color:var(--mute)}
+.card .sw{display:flex;gap:4px;align-self:end}
+.card .sw i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
+#moodbtn{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);font-weight:600}
+#moodbtn:hover{border-color:var(--accent)}
+.timehead{display:flex;justify-content:space-between;align-items:baseline}
+#tval{font:500 28px/1 'Frank Ruhl Libre',serif;color:var(--accent);direction:ltr}
+input[type=range]{width:100%;accent-color:var(--accent);height:30px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:8px 11px;border-radius:999px;border:1px solid var(--line);font-size:14px;min-height:38px}
+.chip:hover{border-color:rgba(255,255,255,.35)}
+.chip.on{background:var(--accent);color:#1a1714;border-color:var(--accent);font-weight:600}
+#panel-toggle{position:fixed;top:18px;inset-inline-end:18px;z-index:6;width:44px;height:44px;border-radius:12px;display:none;place-items:center}
+body.panel-closed #panel-toggle{display:grid}
+#pclose{position:absolute;top:8px;inset-inline-end:8px;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
+#pclose:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+.note{font-size:13px;color:var(--mute);line-height:1.4}
+
+/* mode bar */
+#modes{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:6px;border-radius:999px}
+#modes button{padding:11px 18px;border-radius:999px;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;white-space:nowrap;min-height:44px}
+#modes button svg{width:18px;height:18px;flex:none}
+#modes button.on{background:var(--ink);color:#141210}
+#modes button:not(.on):hover{background:rgba(255,255,255,.08)}
+
+/* plan labels */
+.rl.mini{padding:3px 7px;border-radius:7px}.rl.mini b{font-size:11px}.rl.mini span,.rl.mini small{display:none}
+.rl{direction:rtl;pointer-events:auto;display:flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:10px;background:rgba(15,14,13,.72);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);line-height:1.15;transition:transform .2s;color:#fff}
+.rl.sm{padding:3px 7px}.rl.sm b{font-size:13px}.rl.sm span{font-size:12px}
+.rl:hover{transform:scale(1.07);border-color:var(--accent)}
+.rl b{font:500 15px 'Frank Ruhl Libre',serif}
+.rl span{font-size:13px;color:var(--accent);font-weight:700}
+.rl small{font-size:13px;color:rgba(255,255,255,.7);direction:ltr}
+
+/* walk HUD */
+#roomchip,#mini,#joy,#walkhint,#tourbar,#caption{display:none}
+body[data-mode=walk] #roomchip,body[data-mode=tour] #roomchip{display:flex}
+#roomchip{white-space:nowrap;position:fixed;top:18px;left:50%;transform:translate(-50%,-8px);z-index:5;gap:10px;align-items:baseline;padding:10px 16px;opacity:0;transition:.35s}
+#roomchip.show{opacity:1;transform:translate(-50%,0)}
+#roomchip b{font:500 20px 'Frank Ruhl Libre',serif}#roomchip span{color:var(--accent);font-weight:700}#roomchip small{color:var(--mute);direction:ltr}
+body[data-mode=walk] #mini,body[data-mode=tour] #mini{display:block}
+#mini{position:fixed;bottom:86px;inset-inline-start:18px;z-index:5;width:240px;height:131px;cursor:crosshair;padding:0}
+body[data-mode=tour] #mini{bottom:200px}
+@media (pointer:coarse){body[data-mode=walk] #joy{display:block}}
+@media (max-width:900px){body:not(.panel-closed) #mini,body:not(.panel-closed) #joy,body:not(.panel-closed) #tourbar{display:none!important}#roomchip{padding:8px 12px;gap:7px}#roomchip b{font-size:17px}}
+#joy{position:fixed;bottom:90px;inset-inline-end:28px;z-index:7;width:120px;height:120px;border-radius:50%;touch-action:none}
+#joy i{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.85)}
+body[data-mode=walk] #walkhint{display:block}
+#walkhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:5;padding:18px 22px;text-align:center;opacity:0;transition:.4s;pointer-events:none;max-width:90vw}
+#walkhint.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#walkhint kbd{display:inline-block;min-width:28px;padding:2px 7px;margin:0 2px;border-radius:6px;background:rgba(255,255,255,.14);font:600 14px Assistant;direction:ltr}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:4;display:none}
+body[data-mode=walk] #cross{display:block}
+
+/* tour */
+body[data-mode=tour] #tourbar{display:flex}
+#tourbar{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:6;gap:6px;padding:6px;border-radius:999px;align-items:center;opacity:0;transition:.4s}
+#tourbar.show{opacity:1}
+#tourbar button{padding:8px 14px;border-radius:999px;min-height:40px;font-weight:600}
+#tourbar button:hover{background:rgba(255,255,255,.1)}
+#tdots{display:flex;gap:5px;padding:0 8px}#tdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3)}#tdots i.on{background:var(--accent);width:20px;border-radius:4px}
+body[data-mode=tour] #caption{display:block}
+#caption{position:fixed;bottom:150px;inset-inline-start:18px;z-index:5;padding:18px 22px;max-width:min(440px,calc(100vw - 36px));opacity:0;transform:translateY(14px);transition:opacity .6s,transform .6s cubic-bezier(.2,.8,.2,1)}
+#caption.show{opacity:1;transform:none}
+#caption .cnum{font-size:13px;color:var(--mute);direction:ltr;text-align:end}
+#caption h2{font:500 44px/1.05 'Frank Ruhl Libre',serif;margin:2px 0 8px}
+#caption .meta{display:flex;gap:14px;align-items:baseline}
+#caption .carea{font:500 24px 'Frank Ruhl Libre',serif;color:var(--accent)}
+#caption .cdim{color:var(--mute);direction:ltr}
+#caption p{margin:8px 0 0;color:rgba(244,239,232,.85)}
+
+/* style wipe */
+#fade{position:fixed;inset:0;z-index:19;background:#0b0c0e;opacity:0;pointer-events:none;transition:opacity .28s ease}
+#fade.on{opacity:1}
+#wipe{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;display:grid;place-items:end start;padding:6vh 6vw}
+#wipe img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#wipe::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.65),transparent 60%)}
+#wipe div{position:relative;z-index:1}
+#wipe b{display:block;font:500 clamp(40px,7vw,86px)/1 'Frank Ruhl Libre',serif}
+#wipe small{font-size:18px;color:rgba(255,255,255,.85)}
+#wipe.go{animation:wipe 1.9s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes wipe{0%{opacity:0;clip-path:inset(0 0 0 100%)}22%{opacity:1;clip-path:inset(0 0 0 0)}64%{opacity:1;clip-path:inset(0 0 0 0)}100%{opacity:0;clip-path:inset(0 100% 0 0)}}
+
+/* moodboard */
+.floortag{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 16px;border-radius:999px;background:rgba(20,18,16,.78);backdrop-filter:blur(8px);border:1px solid rgba(240,201,143,.7);color:#fff;font:inherit;cursor:pointer;transform:translateY(-50%);box-shadow:0 6px 24px rgba(0,0,0,.35);animation:ftag 2.4s ease-in-out infinite}
+.floortag b{font-size:15px;letter-spacing:.02em}.floortag span{font-size:12px;color:#f0c98f}
+.floortag:hover{background:rgba(20,18,16,.92);border-color:#f0c98f}
+@keyframes ftag{50%{box-shadow:0 6px 30px rgba(240,201,143,.45)}}
+#mood{position:fixed;inset:0;z-index:15;background:rgba(8,8,7,.72);backdrop-filter:blur(8px);display:none;padding:4vh 4vw;overflow:auto}
+#mood.show{display:block}
+#mood .in{max-width:1240px;margin:0 auto;padding:22px}
+#mood .top{display:flex;justify-content:space-between;align-items:start;gap:16px}
+#mood .mt{font:500 clamp(32px,4.5vw,52px)/1.05 'Frank Ruhl Libre',serif;margin:0}
+#mood .md{color:var(--mute);margin:6px 0 0}
+#mood .x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);font-size:22px;flex:none}
+#mood .gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin:22px 0}
+#mood figure{margin:0;position:relative;border-radius:12px;overflow:hidden}
+#mood figure img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+#mood figcaption{position:absolute;bottom:10px;inset-inline-start:12px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.55);font-size:14px}
+#mood .foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+#mood .pins{display:flex;flex-direction:column;gap:6px}
+#mood .pins a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line);padding:6px 0;direction:ltr;text-align:right}
+#mood .pins a:hover{color:var(--accent)}
+#mood .pal{display:flex;gap:0;border-radius:10px;overflow:hidden;height:56px}
+#mood .pal i{flex:1}
+#mood h4{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+
+/* loader */
+#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#0d0c0b;transition:opacity 1s .2s}
+body.ready #loader{opacity:0;pointer-events:none}
+#loader .in{text-align:center;width:min(360px,80vw)}
+#loader h2{font:500 40px/1.1 'Frank Ruhl Libre',serif;margin:0 0 6px}
+#loader p{color:var(--mute);margin:0 0 22px}
+#loadbar{height:3px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden}
+#loadbar i{display:block;height:100%;width:4%;background:var(--accent);transition:width .3s}
+#loadtxt{font-size:13px;color:var(--mute);margin-top:10px}
+#disc{position:fixed;bottom:22px;inset-inline-start:18px;z-index:4;font-size:12px;color:rgba(255,255,255,.82);max-width:300px;line-height:1.35;padding:7px 11px;border-radius:9px;background:rgba(15,14,13,.55);backdrop-filter:blur(6px)}
+body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
+
+@media (max-width:900px){
+  #brand{padding:10px 14px}#brand h1{font-size:22px}#brand .stats b{font-size:18px}#brand .loc{font-size:13px}
+  #panel{top:auto;bottom:84px;inset-inline:10px;width:auto;max-height:46vh}
+  body.panel-closed #panel{transform:translateY(30px)}
+  #panel-toggle{display:grid;place-items:center;top:auto;bottom:22px;inset-inline-end:10px}
+  #modes{left:10px;transform:none;inset-inline-end:62px;justify-content:space-between;overflow-x:auto}
+  #modes button{padding:10px 12px;font-size:14px}#modes button span{display:none}
+  #mini{width:180px;height:98px;bottom:80px}
+  #caption{bottom:140px}#caption h2{font-size:32px}
+  #disc{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body class="" data-mode="orbit">
+<div id="loader"><div class="in"><h2>פנטהאוז PH3</h2><p>בונה את הדירה לפי התוכנית</p><div id="loadbar"><i></i></div><div id="loadtxt">טוען…</div></div></div>
+<canvas id="c" aria-label="הדמיית תלת־ממד של הדירה"></canvas>
+
+<header id="brand" class="glass">
+  <h1>פנטהאוז PH3</h1>
+  <div class="loc">בניין 1 · קומה 22 · כפר אז״ר, רמת גן</div>
+  <div class="stats">
+    <div><b>6</b><span>חדרים</span></div>
+    <div><b>197.5</b><span>מ״ר דירה</span></div>
+    <div><b>83</b><span>מ״ר מרפסת</span></div>
+  </div>
+</header>
+
+<button id="panel-toggle" class="glass" aria-label="הצגת לוח הבקרה"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<aside id="panel" class="glass">
+  <button id="pclose" aria-label="הסתרת לוח הבקרה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <section>
+    <h3>סגנון עיצוב</h3>
+    <div id="styles"></div>
+    <button id="moodbtn" style="margin-top:10px">לוח השראה והדמיות</button>
+  </section>
+  <section>
+    <div class="timehead"><h3>שעה ביום</h3><span id="tval">17:20</span></div>
+    <input id="tslider" type="range" min="5" max="23" step="0.05" value="17.3" aria-label="שעה ביום">
+    <div class="row" id="tpre">
+      <button class="chip" data-h="6.3">זריחה</button><button class="chip" data-h="12.5">צהריים</button><button class="chip" data-h="19.4">שקיעה</button><button class="chip" data-h="21.8">לילה</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="chip" id="tplay" aria-pressed="false">▶ יום שלם בדקה</button>
+    </div>
+    <div class="row" id="season" style="margin-top:8px"><button class="chip on" data-s="summer">קיץ</button><button class="chip" data-s="winter">חורף</button></div>
+  </section>
+  <section>
+    <h3>תצוגה</h3>
+    <div class="row"><button class="chip on" id="furn" aria-pressed="true">ריהוט</button></div>
+    <h3 style="margin-top:14px">סידור הדירה</h3>
+    <div class="row" id="layout"><button class="chip on" data-l="a" aria-pressed="true">א · קלאסי</button><button class="chip" data-l="b" aria-pressed="false">ב · חלופי</button></div>
+    <p class="note" id="layoutnote">סלון מול המרפסת, פינת אוכל בכנף המערבית מול החלונות הפינתיים.</p>
+    <p class="note">הנוף ברקע הוא פנורמה בהדמיית AI של הסביבה האמיתית, מגובה הקומה: מערבה קו הרקיע של רמת גן ותל אביב, מזרחה קריית אונו וסביון, ודרומה תל השומר וכביש 4.</p>
+  </section>
+</aside>
+
+
+<div id="filmbtn" class="glass" role="group" aria-label="סרטי הדירה"><button data-f="j" aria-label="צפייה בסרט הדירה בעיצוב יפנדי"><i><svg width="14" height="14" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></i>סרט הדירה · יפנדי</button><button data-f="n" class="sub" aria-label="צפייה בסרט נואר יוקרתי">נואר</button></div>
+<div id="film" role="dialog" aria-modal="true" aria-label="סרט הדירה">
+  <div class="fbg"></div>
+  <video playsinline muted preload="none" poster="assets/film/poster.jpg"></video>
+  <div class="shade"></div>
+  <div class="ft"><small>PH3 · קומה 22 · עיצוב נואר יוקרתי</small><h2>סלון</h2><p></p></div>
+  <button class="fsnd" aria-pressed="false">צפייה חוזרת</button>
+  <button class="fmute" aria-pressed="false">השתקה</button>
+  <button class="fx" aria-label="סגירה">×</button>
+  <div class="fbar"><i></i></div>
+</div>
+
+<nav id="modes" class="glass" aria-label="מצב תצוגה">
+  <button data-m="orbit" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>מבט־על</span></button>
+  <button data-m="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 11h8V3M11 21v-6h10"/></svg><span>תוכנית</span></button>
+  <button data-m="walk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="13" cy="4" r="2"/><path d="M10 21l2-6 3 3v3M8 12l3-4 4 2 2 3M12 15l-1-5"/></svg><span>הליכה</span></button>
+  <button data-m="towers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="17"/><rect x="14" y="7" width="6" height="14"/><path d="M2 21h20"/></svg><span>שני המגדלים</span></button>
+  <button data-m="tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>סיור וירטואלי</span></button>
+</nav>
+
+<div id="roomchip" class="glass"></div>
+<canvas id="mini" class="glass" width="240" height="131" aria-label="מפה מוקטנת: לחיצה מעבירה לחדר"></canvas>
+<div id="joy" class="glass" aria-hidden="true"><i></i></div>
+<div id="cross"></div>
+<div id="walkhint" class="glass"><div style="font:500 22px 'Frank Ruhl Libre',serif;margin-bottom:6px">הליכה חופשית</div><span class="kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> תנועה · עכבר להסתכלות · <kbd>Shift</kbd> מהר · <kbd>Esc</kbd> שחרור העכבר</span><span class="tc">ג׳ויסטיק לתנועה · גרירה להסתכלות</span><br>דלתות נפתחות כשמתקרבים</div>
+
+<div id="tourbar" class="glass"><button id="tprev">הקודם</button><div id="tdots"></div><button id="tpause">עצירה</button><button id="tnext">הבא</button><button id="texit">יציאה</button></div>
+<div id="caption" class="glass"><div class="cnum"></div><h2></h2><div class="meta"><span class="carea"></span><span class="cdim"></span></div><p></p></div>
+
+<div id="fade"></div>
+<div id="wipe"><img alt=""><div><b></b><small></small></div></div>
+
+<div id="mood" role="dialog" aria-modal="true" aria-label="לוח השראה">
+  <div class="in glass">
+    <div class="top"><div><h2 class="mt"></h2><p class="md"></p></div><button class="x" aria-label="סגירה">×</button></div>
+    <div class="gal"></div>
+    <h4 style="margin:26px 0 4px">רנדרים מהמודל עצמו · Blender Cycles</h4>
+    <p class="note" style="margin:0">רונדרו מהמודל התלת־ממדי במידות התוכנית, בסגנון יפנדי ובפריסה א׳, עם שמש של 17:30 ונוף הפנורמה.</p>
+    <div class="gal"><figure><img alt="סלון מול הנוף · יום" src="assets/renders/blender/living.jpg" loading="lazy"><figcaption>סלון מול הנוף · יום</figcaption></figure><figure><img alt="פינת אוכל בפינה המזוגגת" src="assets/renders/blender/dining.jpg" loading="lazy"><figcaption>פינת אוכל בפינה המזוגגת</figcaption></figure><figure><img alt="מטבח ואי" src="assets/renders/blender/kitchen.jpg" loading="lazy"><figcaption>מטבח ואי</figcaption></figure><figure><img alt="חדר שינה הורים" src="assets/renders/blender/master.jpg" loading="lazy"><figcaption>חדר שינה הורים</figcaption></figure><figure><img alt="מרפסת גג, מבט אל הדירה" src="assets/renders/blender/terrace.jpg" loading="lazy"><figcaption>מרפסת גג, מבט אל הדירה</figcaption></figure><figure><img alt="מבט בית־בובות" src="assets/renders/blender/dollhouse.jpg" loading="lazy"><figcaption>מבט בית־בובות</figcaption></figure><figure><img alt="סלון בערב" src="assets/renders/blender/night.jpg" loading="lazy"><figcaption>סלון בערב</figcaption></figure><figure><img alt="מרפסת בערב" src="assets/renders/blender/nightTerrace.jpg" loading="lazy"><figcaption>מרפסת בערב</figcaption></figure></div>
+    <div class="foot">
+      <div><h4>פלטת חומרים</h4><div class="pal"></div></div>
+      <div><h4>השראה מפינטרסט</h4><div class="pins"></div></div>
+    </div>
+    <p class="note" style="margin-top:18px">ההדמיות נוצרו ב־AI לפי הסגנון ולפי הנוף מהקומה, והן להמחשה בלבד.</p>
+  </div>
+</div>
+
+<div id="disc">הדמיה עצמאית לפי מידות תוכנית המכר. ריהוט, חומרים ונוף להמחשה בלבד. לא חומר רשמי של היזם.</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

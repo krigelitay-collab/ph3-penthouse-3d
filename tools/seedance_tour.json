@@ -1,0 +1,15 @@
+{
+  "model": "seedance_2_6 (Higgsfield default video model)",
+  "mode": "omni_reference",
+  "settings": { "duration": 5, "resolution": "720p", "aspect_ratio": "16:9", "generate_audio": false },
+  "quoted_cost": "35 credits per clip, 210 for the six-clip tour (quoted 29.12.2026)",
+  "rule": "Each clip starts on its Blender render (start_image) so the video model keeps the real walls, windows and furniture instead of guessing them.",
+  "clips": [
+    { "start_image": "assets/renders/blender/living.jpg", "prompt": "Photorealistic architectural film. Slow, steady dolly forward through a sunlit penthouse living room toward the floor-to-ceiling windows and the city view. Keep every wall, window and piece of furniture exactly as in the first frame. Warm late-afternoon light, soft shadows, light oak floor. No people, no text." },
+    { "start_image": "assets/renders/blender/dining.jpg", "prompt": "Photorealistic architectural film. Gentle lateral glide past the long oak dining table toward the corner glazing. Geometry stays exactly as in the first frame. Golden-hour sun across the floor. No people, no text." },
+    { "start_image": "assets/renders/blender/kitchen.jpg", "prompt": "Photorealistic architectural film. Slow pan along the oak kitchen and marble island under the ribbon window. Keep the layout exactly as in the first frame. Calm, soft daylight. No people, no text." },
+    { "start_image": "assets/renders/blender/master.jpg", "prompt": "Photorealistic architectural film. Slow push-in toward the master bed and the corner window view. Linen bedding, warm light. Geometry unchanged from the first frame. No people, no text." },
+    { "start_image": "assets/renders/blender/terrace.jpg", "prompt": "Photorealistic architectural film. Slow walk across the 83 m² roof terrace toward the covered loggia and outdoor dining. Light breeze in the olive leaves. Keep the architecture exactly as in the first frame. No people, no text." },
+    { "start_image": "assets/renders/blender/nightTerrace.jpg", "prompt": "Photorealistic architectural film at dusk. Slow pull back across the terrace with warm lamps glowing inside the penthouse and city lights in the distance. Geometry unchanged from the first frame. No people, no text." }
+  ]
+}
