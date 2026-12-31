@@ -16,7 +16,7 @@ export class Batch {
   push(key, geo) {
     geo.applyMatrix4(this.cur);
     geo.computeBoundingBox(); DEBUG.boxes.push({ key, label: DEBUG.label, b: geo.boundingBox.clone() });
-    if (!this.keepUV) worldUV(geo);
+    if (!this.keepUV) worldUV(geo, GRAIN[key]);
     if (geo.index) geo = geo.toNonIndexed();
     for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
     (this.g[key] ||= []).push(geo);
@@ -63,21 +63,24 @@ export class Batch {
   }
 }
 
-// box-projected world UVs in metres (materials set repeat = 1/size)
-const _n = new THREE.Vector3();
-export function worldUV(geo) {
-  const p = geo.attributes.position, n = geo.attributes.normal;
-  if (!n) geo.computeVertexNormals();
-  const nn = geo.attributes.normal;
-  const uv = new Float32Array(p.count * 2);
+// box-projected world UVs in metres (materials set repeat = 1/size). Wood: the grain (texture u) runs up doors and
+// cabinet fronts and along the length of everything else, and every piece is cut from a different part of the board.
+const GRAIN = { cabinet: 'up', door: 'up', entryDoor: 'up', accentWall: 'up', doorFrame: 'long', wood: 'long', wood2: 'long' };
+const _s = new THREE.Vector3();
+export function worldUV(geo, grain) {
+  const p = geo.attributes.position; if (!geo.attributes.normal) geo.computeVertexNormals();
+  const nn = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  let g = -1, ou = 0, ov = 0;
+  if (grain) {
+    const b = geo.boundingBox; b.getSize(_s); g = _s.x >= _s.y && _s.x >= _s.z ? 0 : _s.y >= _s.z ? 1 : 2; if (grain === 'up' && _s.y > 0.12) g = 1;
+    const h = Math.sin(b.min.x * 12.98 + b.min.y * 41.3 + b.min.z * 78.23) * 43758.5; ou = (h - Math.floor(h)) * 5; ov = (h * 7.3 - Math.floor(h * 7.3)) * 5;
+  }
+  const c = [0, 0, 0];
   for (let i = 0; i < p.count; i++) {
-    _n.set(nn.getX(i), nn.getY(i), nn.getZ(i));
-    const ax = Math.abs(_n.x), ay = Math.abs(_n.y), az = Math.abs(_n.z);
-    let u, v;
-    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
-    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
-    else { u = p.getX(i); v = p.getY(i); }
-    uv[i * 2] = u; uv[i * 2 + 1] = v;
+    const ax = Math.abs(nn.getX(i)), ay = Math.abs(nn.getY(i)), az = Math.abs(nn.getZ(i)); c[0] = p.getX(i); c[1] = p.getY(i); c[2] = p.getZ(i);
+    const k = ay >= ax && ay >= az ? 1 : ax >= az ? 0 : 2; let u = k === 0 ? 2 : 0, v = k === 1 ? 2 : 1;
+    if (g >= 0 && v === g) { const t = u; u = v; v = t; }
+    uv[i * 2] = c[u] + ou; uv[i * 2 + 1] = c[v] + ov;
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
@@ -106,11 +109,18 @@ export function buildShell(mats, groups) {
   walls.forEach((w, wi) => {
     const [x1, z1, x2, z2, t, kind] = w;
     const hor = Math.abs(z1 - z2) < 1e-6;
-    const a0 = hor ? Math.min(x1, x2) : Math.min(z1, z2), a1 = hor ? Math.max(x1, x2) : Math.max(z1, z2);
+    let a0 = hor ? Math.min(x1, x2) : Math.min(z1, z2), a1 = hor ? Math.max(x1, x2) : Math.max(z1, z2);
     const c = hor ? z1 : x1;
+    // walls meeting this one at a right angle: [position along this wall, half thickness]
+    const cross = walls.filter((v, vi) => { if (vi === wi || (Math.abs(v[1] - v[3]) < 1e-6) === hor) return false; const lo = hor ? Math.min(v[1], v[3]) : Math.min(v[0], v[2]), hi = hor ? Math.max(v[1], v[3]) : Math.max(v[0], v[2]); return lo <= c + t / 2 + 0.03 && hi >= c - t / 2 - 0.03; }).map(v => [hor ? v[0] : v[1], v[4] / 2]);
+    // an end lying in the plane of the other wall's face flickers: tuck it 4 mm in
+    if (cross.some(([p, h]) => Math.abs(a0 - (p - h)) < 0.002)) a0 += 0.004;
+    if (cross.some(([p, h]) => Math.abs(a1 - (p + h)) < 0.002)) a1 -= 0.004;
     const top = kind === 'low' ? 1.1 : H;
     const ops = openings.filter(o => o[0] === wi).sort((a, b) => a[1] - b[1]);
-    const seg = (a, b, y0, y1) => {
+    // each room gets its own finish on its own stretch of a shared wall: cut at every partition
+    const seg = (a, b, y0, y1) => { let p = a; for (const q of [...cross.map(k => k[0]).filter(k => k > a + 0.06 && k < b - 0.06).sort((m, n) => m - n), b]) { part(p, q, y0, y1); p = q; } };
+    const part = (a, b, y0, y1) => {
       if (b - a < 0.005 || y1 - y0 < 0.005) return;
       const mid = (a + b) / 2;
       // two half-thickness slabs so each side gets its own finish

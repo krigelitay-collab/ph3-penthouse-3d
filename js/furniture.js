@@ -99,9 +99,9 @@ export function buildFurniture(mats, parent, layout = 'a') {
   }
   function night(key = 'wood') { B.rbox(key, 0, 0.0, 0, 0.48, 0.5, 0.4, 0.02); B.box('metal', 0.18, 0.36, 0.401, 0.3, 0.375, 0.41); }
   function wardrobe(len, dep = 0.6, h = H - 0.05, key = 'cabinet') {
-    B.box(key, 0, 0, 0, len, h, dep);
+    B.box('frame', 0.004, 0, 0.002, len - 0.004, h - 0.002, dep - 0.022); B.box(key, 0, 0, 0, 0.018, h, dep); B.box(key, len - 0.018, 0, 0, len, h, dep); B.box(key, 0.018, h - 0.03, 0.01, len - 0.018, h, dep);
     const n = Math.max(2, Math.round(len / 0.5));
-    for (let i = 1; i < n; i++) B.box('skirting', i * len / n - 0.004, 0.06, dep, i * len / n + 0.004, h - 0.02, dep + 0.003);
+    for (let i = 0; i < n; i++) B.box(key, Math.max(0.02, i * len / n + 0.0025), 0.07, dep - 0.021, Math.min(len - 0.02, (i + 1) * len / n - 0.0025), h - 0.034, dep);
     for (let i = 0; i < n; i++) B.box('metal', i * len / n + (i % 2 ? 0.04 : len / n - 0.06), 0.9, dep, i * len / n + (i % 2 ? 0.055 : len / n - 0.045), 1.4, dep + 0.025);
   }
   function desk(len, dep = 0.6) {
@@ -239,12 +239,25 @@ export function buildFurniture(mats, parent, layout = 'a') {
     wardrobe(len, dep);
     B.reset();
   }
+  // wall-hung toilet: a lofted D-shaped bowl, thin seat and lid, flush plate; the cistern is in the wall
   function toilet(x, z, rot) {
+    const D = (w, l, q) => { const o = []; for (let i = 0; i < 40; i++) { const t = i / 40 * Math.PI * 2, c = Math.cos(t), n = Math.sin(t), e = n < 0 ? 0.42 : 0.86; o.push([Math.sign(c) * Math.pow(Math.abs(c), n < 0 ? 0.35 : 0.9) * w / 2, q + (n < 0 ? -1 : 1) * Math.pow(Math.abs(n), e) * (n < 0 ? 0.16 : l - 0.16)]); } return o; };
+    const loft = rows => { const pos = [], idx = [], m = 40; rows.forEach(([y, w, l]) => D(w, l, 0.16).forEach(([px, pz]) => pos.push(px, y, pz))); for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < m; i++) { const a0 = k * m + i, a1 = k * m + (i + 1) % m, b0 = a0 + m, b1 = a1 + m; idx.push(a0, b0, a1, a1, b0, b1); }
+      const top = rows.length - 1, cy = rows[top][0], ci = pos.length / 3; pos.push(0, cy, 0.24); for (let i = 0; i < m; i++) idx.push(ci, top * m + (i + 1) % m, top * m + i); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
     B.at(x, z, rot);
-    B.rbox('ceramicWhite', -0.19, 0.3, -0.02, 0.19, 0.42, 0.12, 0.03);            // cistern (wall hung)
-    const g = new THREE.CylinderGeometry(0.19, 0.16, 0.36, 24); g.scale(1, 1, 1.4); B.geo('ceramicWhite', g, 0, 0.2, 0.32);
-    B.box('metal', -0.08, 0.9, -0.015, 0.08, 1.05, 0.0);
+    B.geo('ceramicWhite', loft([[0.09, 0.16, 0.3], [0.1, 0.2, 0.33], [0.17, 0.26, 0.4], [0.26, 0.32, 0.47], [0.34, 0.352, 0.51], [0.395, 0.36, 0.52]]));
+    B.geo('ceramicWhite', loft([[0.399, 0.362, 0.524], [0.415, 0.368, 0.53], [0.4165, 0.366, 0.529]])); B.geo('ceramicWhite', loft([[0.42, 0.362, 0.524], [0.434, 0.364, 0.526], [0.44, 0.35, 0.512]]));   // seat, lid
+    B.box('metal', -0.115, 0.86, -0.012, 0.115, 1.0, 0.0); B.box('steel', -0.1, 0.875, 0.0, -0.005, 0.985, 0.004); B.box('steel', 0.005, 0.875, 0.0, 0.1, 0.985, 0.004);
     B.reset();
+  }
+  // shower set: thermostatic bar, riser, rain head and a hand shower on a hose; the wall is at z, facing +z
+  function showerSet(x, z) {
+    B.reset(); const T = (pts, rad) => B.geo('steel', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 40, rad, 8));
+    B.geo('steel', new THREE.CylinderGeometry(0.02, 0.02, 0.3, 16).rotateZ(Math.PI / 2), x, 1.08, z + 0.05); for (const d of [-0.165, 0.165]) B.geo('metal', new THREE.CylinderGeometry(0.024, 0.024, 0.04, 16).rotateZ(Math.PI / 2), x + d, 1.08, z + 0.05);
+    T([[x, 1.09, z + 0.045], [x, 1.7, z + 0.045], [x, 2.13, z + 0.045], [x, 2.2, z + 0.12], [x, 2.2, z + 0.4]], 0.0095);
+    B.cyl('steel', x, 2.17, z + 0.4, 0.13, 0.135, 2.18, 40); B.cyl('steel', x, 2.18, z + 0.4, 0.02, 0.03, 2.2, 16);
+    B.box('steel', x - 0.02, 1.62, z + 0.03, x + 0.02, 1.66, z + 0.08); T([[x, 1.6, z + 0.09], [x, 1.7, z + 0.1], [x, 1.76, z + 0.14]], 0.011); B.geo('steel', new THREE.CylinderGeometry(0.045, 0.035, 0.02, 24).rotateX(-0.9), x, 1.775, z + 0.155);
+    T([[x + 0.1, 1.07, z + 0.05], [x + 0.13, 0.72, z + 0.09], [x + 0.07, 0.62, z + 0.1], [x + 0.03, 0.95, z + 0.1], [x, 1.6, z + 0.09]], 0.006);
   }
 
   // ======================= LIVING / DINING / CORNER WING =======================
@@ -319,6 +332,8 @@ export function buildFurniture(mats, parent, layout = 'a') {
     pendant(5.75, 6.25, H, 'living');
   }
 
+  // light coves, on in the evening
+  B.reset(); B.box('ceiling', 4.45, H - 0.1, 7.98, 7.95, H - 0.085, 8.13); B.box('led', 4.5, H - 0.083, 8.0, 7.9, H - 0.076, 8.1); B.box('ceiling', 13.1, H - 0.1, 3.375, 18.8, H - 0.085, 3.46); B.box('led', 13.15, H - 0.083, 3.385, 18.75, H - 0.076, 3.44);
   // curtains on the full-height glazing (both layouts)
   drape(0, 2.72, 0.7, 'z', 0.07); drape(0, 6.62, 0.55, 'z', 0.07); drape(2.42, 1.64, 0.42, 'x', 0.07);
   B.reset(); B.box('metal', 0.05, H - 0.05, 1.75, 0.085, H - 0.02, 7.3); B.box('metal', 0.1, H - 0.05, 1.695, 2.95, H - 0.02, 1.73);
@@ -328,22 +343,33 @@ export function buildFurniture(mats, parent, layout = 'a') {
   section('kitchen');
   // back run along the north façade under the ribbon window
   B.reset();
-  B.box('cabinet', 3.25, 0.1, 0.0, 8.3, 0.88, 0.62); B.box('skirting', 3.25, 0, 0.05, 8.3, 0.1, 0.6);
-  B.box('counter', 3.22, 0.88, -0.01, 8.32, 0.92, 0.64);
-  for (let x = 3.25; x < 8.3; x += 0.6) B.box('skirting', x, 0.12, 0.62, x + 0.004, 0.86, 0.625);
-  B.box('metal', 6.4, 0.86, 0.12, 7.1, 0.9, 0.5);                       // sink
-  B.cyl('metal', 6.75, 0.92, 0.07, 0.015, 0.015, 1.25, 8);
-  { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(6.75, 1.25, 0.07), new THREE.Vector3(6.75, 1.34, 0.2), new THREE.Vector3(6.75, 1.2, 0.3)]); B.geo('metal', new THREE.TubeGeometry(c, 12, 0.012, 6)); }
-  B.box('cabinet', 8.3, 0, 0.0, 9.44, H - 0.1, 0.65);                   // tall fridge / oven column
-  B.box('frame', 8.42, 1.05, 0.651, 9.0, 1.6, 0.66);                     // oven glass
-  B.box('skirting', 8.9, 0.05, 0.65, 8.905, H - 0.15, 0.655);
+  B.box('frame', 3.27, 0.1, 0.0, 6.36, 0.88, 0.598); B.box('frame', 7.14, 0.1, 0.0, 8.3, 0.88, 0.598); B.box('frame', 6.36, 0.1, 0.0, 7.14, 0.68, 0.598); B.box('cabinet', 3.25, 0.1, 0.0, 3.27, 0.88, 0.62);
+  B.box('frame', 3.25, 0, 0.05, 8.3, 0.1, 0.56); B.box('led', 3.3, 0.085, 0.561, 8.26, 0.095, 0.57);
+  // fronts: drawers, doors under the sink and a dishwasher front; a shadow gap replaces the handles
+  { const w = 0.63125; for (let i = 0; i < 8; i++) { const x = 3.27 + i * 0.62875, a = x + 0.002, b = x + w - 0.004; if (i % 3 === 0) for (const [y0, y1] of [[0.105, 0.38], [0.385, 0.63], [0.635, 0.845]]) B.box('cabinet', a, y0, 0.6, b, y1, 0.62); else B.box('cabinet', a, 0.105, 0.6, b, 0.845, 0.62); } }
+  // worktop with an undermounted sink
+  B.box('counter', 3.22, 0.88, -0.01, 6.4, 0.92, 0.64); B.box('counter', 7.1, 0.88, -0.01, 8.32, 0.92, 0.64); B.box('counter', 6.4, 0.88, -0.01, 7.1, 0.92, 0.11); B.box('counter', 6.4, 0.88, 0.52, 7.1, 0.92, 0.64);
+  vessel('steel', 6.385, 0.095, 7.115, 0.535, 0.7, 0.879, 0.016, 0.05); B.cyl('metal', 6.75, 0.72, 0.31, 0.035, 0.035, 0.724, 20);
+  B.cyl('metal', 6.75, 0.92, 0.055, 0.026, 0.028, 0.935, 20); { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(6.75, 0.93, 0.055), new THREE.Vector3(6.75, 1.2, 0.055), new THREE.Vector3(6.75, 1.33, 0.11), new THREE.Vector3(6.75, 1.33, 0.22), new THREE.Vector3(6.75, 1.24, 0.28), new THREE.Vector3(6.75, 1.17, 0.285)]); B.geo('metal', new THREE.TubeGeometry(c, 32, 0.0125, 10)); }
+  B.geo('metal', new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8).rotateZ(1.1), 6.81, 0.99, 0.055);
+  B.cyl('glassRail', 7.32, 0.92, 0.16, 0.035, 0.035, 1.1, 16); B.cyl('ceramic', 7.44, 0.92, 0.14, 0.04, 0.045, 1.07, 18);
+  // tall column: oven with a steam oven above it, integrated fridge next to them
+  B.box('frame', 8.302, 0, 0.0, 9.438, H - 0.1, 0.628); B.box('cabinet', 8.3, 0, 0, 8.318, H - 0.1, 0.65); B.box('cabinet', 9.422, 0, 0, 9.44, H - 0.1, 0.65);
+  B.box('cabinet', 8.32, 0.1, 0.63, 8.878, 0.665, 0.65); B.box('cabinet', 8.32, 1.755, 0.63, 8.878, H - 0.104, 0.65); B.box('cabinet', 8.884, 0.1, 0.63, 9.42, 0.86, 0.65); B.box('cabinet', 8.884, 0.866, 0.63, 9.42, H - 0.104, 0.65);
+  for (const [y, h, w] of [[0.67, 0.6, 0.36], [1.275, 0.475, 0.26]]) {
+    B.box('steel', 8.32, y, 0.63, 8.878, y + h, 0.652); B.box('metal', 8.326, y + 0.006, 0.652, 8.872, y + h - 0.006, 0.655);            // steel edge, black glass front
+    B.box('steel', 8.36, y + h - 0.125, 0.69, 8.838, y + h - 0.108, 0.705); for (const x of [8.385, 8.8]) B.box('steel', x, y + h - 0.123, 0.655, x + 0.014, y + h - 0.11, 0.692);   // bar handle
+    B.box('mirrorDark', 8.39, y + 0.07, 0.655, 8.808, y + 0.07 + w, 0.6565); B.box('emit', 8.565, y + h - 0.062, 0.655, 8.633, y + h - 0.036, 0.6562);   // window and clock
+    for (const x of [8.45, 8.748]) B.geo('steel', new THREE.CylinderGeometry(0.017, 0.019, 0.02, 20).rotateX(Math.PI / 2), x, y + h - 0.05, 0.664); }
+  B.box('metal', 8.9, 0.95, 0.65, 8.912, 1.75, 0.676);
   C(3.2, -0.1, 9.5, 0.66);
   vase(4.0, 0.92, 0.3, 0.6); books(3.5, 0.92, 0.25, 4, 'x');
   // island with cooktop + four stools
   B.reset();
-  B.box('cabinet', 6.25, 0, 1.78, 9.25, 0.9, 2.62);
-  B.box('counter', 6.2, 0.9, 1.75, 9.3, 0.94, 2.92);
-  B.box('frame', 8.45, 0.941, 1.95, 9.05, 0.945, 2.45);                   // induction
+  B.box('frame', 6.24, 0.1, 1.8, 9.26, 0.9, 2.6); B.box('frame', 6.26, 0, 1.86, 9.24, 0.1, 2.54); B.box('led', 6.3, 0.085, 1.85, 9.2, 0.095, 1.859); B.box('led', 6.3, 0.085, 2.541, 9.2, 0.095, 2.55);
+  for (let i = 0; i < 5; i++) { const a = 6.242 + i * 0.6035, b = a + 0.5995; B.box('cabinet', a, 0.105, 2.6, b, 0.896, 2.62); if (i === 1 || i === 4) for (const [y0, y1] of [[0.105, 0.36], [0.365, 0.62], [0.625, 0.86]]) B.box('cabinet', a, y0, 1.78, b, y1, 1.8); else B.box('cabinet', a, 0.105, 1.78, b, 0.86, 1.8); }
+  B.box('counter', 6.2, 0.9, 1.75, 9.3, 0.94, 2.92); B.box('counter', 6.2, 0, 1.75, 6.24, 0.9, 2.92); B.box('counter', 9.26, 0, 1.75, 9.3, 0.9, 2.92);     // waterfall ends
+  B.box('metal', 8.45, 0.94, 1.93, 9.05, 0.944, 2.45); for (const [x, z, q] of [[8.6, 2.08, 0.085], [8.9, 2.08, 0.07], [8.6, 2.31, 0.07], [8.9, 2.31, 0.095]]) B.geo('steel', new THREE.RingGeometry(q - 0.0025, q, 40).rotateX(-Math.PI / 2), x, 0.9446, z);   // induction
   for (let i = 0; i < 4; i++) { B.at(6.6 + i * 0.55, 3.1); stool(); }
   B.reset();
   C(6.2, 1.72, 9.3, 3.3);
@@ -353,14 +379,14 @@ export function buildFurniture(mats, parent, layout = 'a') {
 
   // ================= ENTRANCE =================
   section('entrance');
-  B.reset(); B.box('wood', 11.0, 0.0, 5.82, 12.8, 0.8, 6.25); B.box('stone', 10.98, 0.8, 5.8, 12.82, 0.83, 6.26);
+  B.reset(); B.box('led', 11.05, 0.168, 5.9, 12.75, 0.178, 6.2); for (let i = 0; i < 3; i++) B.box('cabinet', 11.0 + i * 0.6 + 0.002, 0.2, 5.82, 11.598 + i * 0.6, 0.796, 5.84); B.box('wood', 11.0, 0.18, 5.841, 12.8, 0.8, 6.25); B.box('stone', 10.98, 0.8, 5.8, 12.82, 0.83, 6.26);   // floating console
   B.box('mirror', 11.3, 1.15, 6.24, 12.5, 2.25, 6.255);
   vase(11.4, 0.83, 6.05, 0.9); books(12.1, 0.83, 6.0, 4, 'x');
   C(10.95, 5.75, 12.85, 6.3);
   wardrobeAt(13.0, 4.44, 13.54, 6.24, 'x-');                               // coat closet opening west
   pendant(10.2, 5.2, H, 'entry');
   plant(8.4, 5.85, 0.9);
-  art(16.4, 1.6, 4.30, 1.0, 0.7, Math.PI, 2);                              // corridor, on the wet-core wall facing north
+  art(15.06, 1.6, 4.30, 0.95, 0.68, Math.PI, 2);                              // corridor, on the wet-core wall facing north
   addL({ p: [16.5, H - 0.3, 3.85], room: 'corridor' });
 
   // ================= BEDROOM 1 (2.86 x 3.00) =================
@@ -426,15 +452,15 @@ export function buildFurniture(mats, parent, layout = 'a') {
   B.reset();
   B.box('glassShower', 16.74, 0.0, -0.5, 16.76, 2.1, 1.25);
   B.box('floorWet', 15.83, 0.0, -0.49, 16.73, 0.02, 1.54);
-  B.cyl('metal', 16.1, 2.05, -0.2, 0.12, 0.12, 2.06, 24); B.box('metal', 16.08, 1.0, -0.5, 16.12, 2.06, -0.47);
+  showerSet(16.28, -0.485); B.reset();
   B.box('wood', 16.9, 0.45, -0.5, 18.72, 0.85, 0.02); B.box('counter', 16.88, 0.85, -0.5, 18.74, 0.88, 0.05);
-  vessel('ceramicWhite', 17.32, -0.42, 17.84, -0.06, 0.88, 0.99, 0.022, 0.09); tap(17.58, 0.88, -0.46, 0.26, 0, 0.16);
-  for (let i = 0; i < 24; i++) B.box('skirting', 16.92 + i * 0.076, 0.47, 0.02, 16.925 + i * 0.076, 0.84, 0.024);      // fluted drawer front
+  vessel('ceramicWhite', 16.99, -0.42, 17.51, -0.06, 0.88, 0.99, 0.022, 0.09); tap(17.25, 0.88, -0.46, 0.26, 0, 0.16);
+  for (let i = 0; i < 24; i++) B.box('wood2', 16.92 + i * 0.076, 0.47, 0.02, 16.925 + i * 0.076, 0.84, 0.024);      // fluted drawer front
   B.box('frame', 16.735, 0, -0.5, 16.765, 0.03, 1.25); B.box('frame', 16.735, 2.09, -0.5, 16.765, 2.115, 1.25); B.box('frame', 16.735, 0, 1.235, 16.765, 2.115, 1.265);   // black shower profile
   B.box('stone', 15.83, 0.0, -0.5, 15.845, 2.9, 1.54);                                                                 // travertine feature wall in the shower
-  B.box('emit', 16.95, 1.075, -0.488, 18.7, 1.09, -0.478); B.box('emit', 16.95, 2.11, -0.488, 18.7, 2.125, -0.478);
-  towels(18.3, 0.88, -0.4); sprig(17.02, 0.88, -0.3, 0.55); B.reset();
-  B.box('mirror', 16.95, 1.1, -0.49, 18.7, 2.1, -0.475);
+  B.box('emit', 16.9, 1.1, -0.488, 16.912, 2.1, -0.476); B.box('emit', 17.588, 1.1, -0.488, 17.6, 2.1, -0.476);
+  towels(18.36, 0.88, -0.4); sprig(17.82, 0.88, -0.25, 0.62); B.reset();
+  B.box('mirror', 16.92, 1.1, -0.49, 17.58, 2.1, -0.475);
   toilet(18.28, 1.5, Math.PI);
   C(15.8, -0.5, 16.78, 1.3); C(16.85, -0.5, 18.8, 0.08); C(18.05, 0.95, 18.5, 1.55);
   addL({ p: [17.4, H - 0.3, 0.5], room: 'shower', small: true });
@@ -482,9 +508,11 @@ export function buildFurniture(mats, parent, layout = 'a') {
   // concealed cistern ledge (8 cm): the plan's 1.76 m clear depth is measured to its face
   B.reset(); B.box('stone', 13.63, 0, 6.18, 14.73, 1.05, 6.26); B.box('counter', 13.63, 1.05, 6.15, 14.73, 1.08, 6.26);
   toilet(14.2, 6.16, Math.PI);
-  B.box('counter', 14.38, 0.8, 4.44, 14.74, 0.84, 4.8); vessel('ceramicWhite', 14.44, 4.48, 14.7, 4.76, 0.84, 0.93, 0.018, 0.06);
+  B.box('counter', 14.445, 0.8, 4.44, 14.74, 0.84, 4.88); vessel('ceramicWhite', 14.47, 4.5, 14.7, 4.82, 0.84, 0.93, 0.018, 0.06);
+  tap(14.725, 0.84, 4.66, 0.2, -0.1, 0); B.reset(); B.box('cabinet', 14.46, 0.42, 4.46, 14.74, 0.8, 4.86); B.box('emit', 14.732, 1.862, 4.46, 14.74, 1.872, 4.82);
   B.box('mirror', 14.735, 1.05, 4.46, 14.75, 1.85, 4.82);
-  C(13.65, 5.75, 14.75, 6.25); C(14.35, 4.4, 14.76, 4.85);
+  C(13.65, 5.75, 14.75, 6.25); C(14.42, 4.4, 14.76, 4.9);
+  addL({ p: [14.15, H - 0.35, 5.3], room: 'powder', small: true });
   // bathroom: tub along the west wall, toilet, long vanity on the east wall
   B.reset();
   vessel('ceramicWhite', 14.88, 4.45, 15.62, 6.22, 0.0, 0.58, 0.05, 0.16); B.box('ceramicWhite', 14.92, 0.02, 4.5, 15.58, 0.16, 6.18);
@@ -494,7 +522,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
   toilet(14.88, 6.75, Math.PI / 2);
   B.box('wood', 16.55, 0.45, 4.55, 17.08, 0.85, 6.3); B.box('counter', 16.52, 0.85, 4.5, 17.09, 0.88, 6.35);
   vessel('ceramicWhite', 16.6, 4.72, 16.96, 5.2, 0.88, 0.99, 0.022, 0.09); vessel('ceramicWhite', 16.6, 5.62, 16.96, 6.1, 0.88, 0.99, 0.022, 0.09); tap(17.02, 0.88, 4.96, 0.26, -0.18, 0); tap(17.02, 0.88, 5.86, 0.26, -0.18, 0);
-  for (let i = 0; i < 24; i++) B.box('skirting', 16.546, 0.47, 4.57 + i * 0.073, 16.55, 0.84, 4.575 + i * 0.073);
+  for (let i = 0; i < 24; i++) B.box('wood2', 16.546, 0.47, 4.57 + i * 0.073, 16.55, 0.84, 4.575 + i * 0.073);
   B.box('emit', 17.078, 1.025, 4.6, 17.088, 1.04, 6.25); B.box('emit', 17.078, 2.16, 4.6, 17.088, 2.175, 6.25);
   sprig(16.8, 0.88, 5.41, 0.5); B.reset();
   B.box('mirror', 17.075, 1.05, 4.6, 17.09, 2.15, 6.25);

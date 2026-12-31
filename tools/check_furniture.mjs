@@ -44,6 +44,11 @@ for (const { key, label, b } of DEBUG.boxes) {
   // blocking a door (floor-standing pieces only)
   if (b.min.y < 0.3 && b.max.y > 0.1) for (const d of doorZones) if (ov(B, d) && !['rug'].includes(key))
     issues.push(`DOORWAY  [${label}] ${key} near door on wall#${d.wi} (${d.type})  x ${B.x1.toFixed(2)}..${B.x2.toFixed(2)} z ${B.z1.toFixed(2)}..${B.z2.toFixed(2)}`);
+  // hung across a door opening (pictures, shelves, wall lamps)
+  if (b.min.y >= 0.3 && b.min.y < 2.05) for (const [wi, f, to, type] of openings.filter(o => o[3] !== 'win')) {
+    const w = walls[wi], hor = Math.abs(w[1] - w[3]) < 1e-6, c = hor ? w[1] : w[0], t = w[4] / 2 + 0.12, u1 = hor ? B.x1 : B.z1, u2 = hor ? B.x2 : B.z2, v1 = hor ? B.z1 : B.x1, v2 = hor ? B.z2 : B.x2;
+    if (Math.min(u2, to) - Math.max(u1, f) > 0.02 && v2 > c - t && v1 < c + t) issues.push(`OVER DOOR [${label}] ${key} on wall#${wi} (${type})  x ${B.x1.toFixed(2)}..${B.x2.toFixed(2)} z ${B.z1.toFixed(2)}..${B.z2.toFixed(2)} y ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)}`);
+  }
 }
 const uniq = [...new Set(issues)];
 console.log(uniq.length ? uniq.join('\n') : 'no issues');

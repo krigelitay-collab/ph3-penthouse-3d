@@ -29,6 +29,9 @@ export function createMaterials(renderer) {
     ceramicWhite: S({ color: '#f4f3f0', roughness: 0.15 }),
     water: new THREE.MeshPhysicalMaterial({ color: '#bfe3ea', roughness: 0.02, transparent: true, opacity: 0.55 }),
     emit: S({ color: '#fff3df', emissive: '#ffdcae', emissiveIntensity: 2 }),
+    led: S({ color: '#fff0d8', emissive: '#ffcf94', emissiveIntensity: 0 }),   // cove and toe-kick strips, evening only
+    mirrorDark: S({ color: '#0c0d0e', roughness: 0.08, metalness: 0.4 }),
+    steel: S({ color: '#c3c6c8', roughness: 0.32, metalness: 0.85 }),
     sheer: S({ color: '#f1eadf', roughness: 1, side: THREE.DoubleSide }),
     duvet: S({ color: '#eee8de', roughness: 0.95 }),
     fallback: S({ color: '#ff00ff' }),
@@ -160,8 +163,8 @@ export async function applyStyle(mats, style) {
 
 // f: 0 day .. 1 night; day: extra glow for lamps that are on by day (indoor views)
 export function setNight(mats, f, day = 0) {
-  mats.lampShade.emissiveIntensity = 0.05 + day * 0.3 * (1 - f) + f * 2.2;
-  mats.emit.emissiveIntensity = 0.2 + day * 1.6 * (1 - f) + f * 3.2;
+  mats.lampShade.emissiveIntensity = 0.04 + day * 0.06 * (1 - f) + f * 2.2;
+  mats.emit.emissiveIntensity = 0.2 + day * 0.5 * (1 - f) + f * 3.2; mats.led.emissiveIntensity = f * 2.6;
   // at night the panes would mirror the bright studio environment as a grey film: let the city through
   mats.glass.envMapIntensity = 1.6 - 1.45 * f; mats.glass.opacity = 0.16 - 0.09 * f; mats.glassRail.envMapIntensity = 1 - 0.85 * f; mats.glassRail.opacity = 0.2 - 0.1 * f;
 }

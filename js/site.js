@@ -65,6 +65,15 @@ function blockLights(seed) {   // the same grid at night: a scatter of warm wind
   return canvasTex(384, 384, (g, W, Hh) => { const r = seeded(seed), fh = Hh / 4, bw = W / 3; g.fillStyle = '#000'; g.fillRect(0, 0, W, Hh);
     for (let f = 0; f < 4; f++) for (let b = 0; b < 3; b++) { if (r() > 0.34) continue; g.fillStyle = `hsl(${32 + r() * 14},${50 + r() * 30}%,${38 + r() * 34}%)`; if (b === 1) g.fillRect(b * bw + 18, f * fh + 20, bw - 36, fh - 60); else g.fillRect(b * bw + bw * 0.27, f * fh + fh * 0.24, bw * 0.46, fh * 0.46); } });
 }
+function ribbonTex(base, seed, glassy) {   // newer blocks: long balconies or strip windows
+  return canvasTex(384, 384, (g, W, Hh) => {
+    const r = seeded(seed), fh = Hh / 4; g.fillStyle = base; g.fillRect(0, 0, W, Hh);
+    for (let f = 0; f < 4; f++) { const y = f * fh;
+      g.fillStyle = `hsl(207,${glassy ? 24 : 15}%,${glassy ? 34 : 27}%)`; g.fillRect(0, y + 14, W, fh - (glassy ? 26 : 46));
+      for (let i = 0; i < 9; i++) { g.fillStyle = `hsla(206,18%,${24 + r() * 38}%,.75)`; g.fillRect(i * W / 9 + 2, y + 14, W / 9 - 5, fh - (glassy ? 26 : 46)); if (r() < 0.3) { g.fillStyle = 'rgba(226,219,205,.8)'; g.fillRect(i * W / 9 + 2, y + 14, W / 9 - 5, (fh - 50) * (0.3 + r() * 0.6)); } }
+      if (!glassy) { g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(0, y + fh - 38, W, 24); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y + fh - 14, W, 5); for (const x of [W * 0.02, W * 0.52]) { g.fillStyle = base; g.fillRect(x, y, 22, fh); } } else { g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(0, y + fh - 12, W, 6); } }
+  });
+}
 function blockTex(base, seed) {
   return canvasTex(384, 384, (g, W, Hh) => {
     const r = seeded(seed), fh = Hh / 4, bw = W / 3; g.fillStyle = base; g.fillRect(0, 0, W, Hh);
@@ -150,7 +159,7 @@ export function buildSite(root, { GROUND, B1, B2, night }) {
   for (const b of beds) { const g = blob(b, Y + 0.37); add(g, M.bed); const P = g.userData.poly; let x1 = 1e9, x2 = -1e9, z1 = 1e9, z2 = -1e9; for (const p of P) { x1 = Math.min(x1, p.x); x2 = Math.max(x2, p.x); z1 = Math.min(z1, p.z); z2 = Math.max(z2, p.z); }
     const n = Math.min(420, (x2 - x1) * (z2 - z1) * 1.5); for (let i = 0; i < n; i++) { const x = x1 + r() * (x2 - x1), z = z1 + r() * (z2 - z1); if (!inPoly(x, z, P)) continue; const s = 0.42 + r() * 0.5; shrubs.push([x, Y + 0.4 + s * 0.45, z, s, s * (0.8 + r() * 0.5), s, r() * 6, greens[Math.floor(r() * greens.length)]]); } }
   for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; shrubs.push([6 + Math.cos(a) * 2.6 * r(), Y + 0.8, -20 + Math.sin(a) * 2.6 * r(), 0.6, 0.6, 0.6, a, greens[i % 5]]); }
-  inst(crownGeo(3, 1, 5), M.leaf, shrubs);
+  inst(crownGeo(4, 0, 5), M.leaf, shrubs);
   // hedges along the plot line
   { const h = []; for (let x = X1 + 2; x < X2 - 2; x += 1.5) { h.push([x, Y + 0.8, Z1 + 2, 1, 0.75, 0.75, r() * 6, '#73894c']); if (Math.abs(x + 18) > 5.5 && Math.abs(x - 71.5) > 5.5) h.push([x, Y + 0.75, Z2 - 1.6, 1, 0.65, 0.7, r() * 6, '#7b9152']); } for (let z = Z1 + 3; z < Z2 - 2; z += 1.5) { h.push([X1 + 2, Y + 0.8, z, 0.75, 0.75, 1, r() * 6, '#73894c'], [X2 - 2, Y + 0.8, z, 0.75, 0.75, 1, r() * 6, '#73894c']); } inst(crownGeo(2, 1, 9), M.leaf, h); }
 
@@ -196,9 +205,12 @@ export function buildSite(root, { GROUND, B1, B2, night }) {
   const haze = { value: new THREE.Color('#c3cbd0') };
   const cityGround = dissolve(S({ map: canvasTex(1024, 1024, (g, w) => { speckle('#8d8b78', 9000, k => `hsla(${30 + k() * 60},${10 + k() * 16}%,${36 + k() * 26}%,.5)`, 3, 9)(g, w, w); const k = seeded(12); for (let i = 0; i < 2600; i++) { g.fillStyle = `hsla(${78 + k() * 26},${24 + k() * 18}%,${24 + k() * 12}%,.4)`; g.beginPath(); g.arc(k() * w, k() * w, 2 + k() * 6, 0, 7); g.fill(); } }, 6, 6), roughness: 1 }));
   { const g = new THREE.CircleGeometry(R1, 80); g.rotateX(-Math.PI / 2); g.translate(CX, Y + 0.02, CZ); add(g, cityGround, city); }
-  const kinds = [blockTex('#c4b8a4', 5), blockTex('#d3cabb', 17), blockTex('#b7a48b', 29)].map((t, i) => { const m = dissolve(S({ map: t, color: '#d2ccc3', roughness: 0.92, emissive: '#ffffff', emissiveMap: blockLights(50 + i), emissiveIntensity: 0 })); m.userData.nightK = 0.5; night.push(m); return m; });
+  const kinds = [blockTex('#cfc8bb', 5), blockTex('#d8d2c7', 17), blockTex('#c6bba9', 29), ribbonTex('#dcd8d0', 41), ribbonTex('#c9c6c0', 53, true)].map((t, i) => { const m = dissolve(S({ map: t, color: '#dcd8d2', vertexColors: true, roughness: 0.92, emissive: '#ffffff', emissiveMap: blockLights(50 + i), emissiveIntensity: 0 })); m.userData.nightK = 0.5; night.push(m); return m; });
   const roofM = dissolve(S({ color: '#a39c90', roughness: 0.95 })), whiteM = dissolve(S({ color: '#b9b4aa', roughness: 0.8 })), panelM = dissolve(S({ color: '#26303c', roughness: 0.2, metalness: 0.4 })), roadM = dissolve(S({ color: '#6a6a6c', roughness: 1 })), treeM = dissolve(S({ map: M.leaf.map, vertexColors: true, roughness: 1 }));
-  const walls = [[], [], []], roofs = [], tanks = [], panels = [], cityTrees = [], roads = [];
+  const tileM = dissolve(S({ color: '#a8674a', roughness: 0.95 })), darkM = dissolve(S({ color: '#4d4a46', roughness: 1 })), hips = [], bases = [];
+  const tones = ['#ffffff', '#f3e6d0', '#e9dcc8', '#f7f3ea', '#e2d2b8', '#dfe2e0', '#efd9c4', '#d9cdbb'].map(c => new THREE.Color(c));
+  const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const walls = [[], [], [], [], []], roofs = [], tanks = [], panels = [], cityTrees = [], roads = [];
   const outside = (x, z, m) => x < X1 - 12 - m || x > X2 + 12 + m || z < Z1 - 13 - m || z > Z2 + 13 + m;
   const put = (g, x, y, z) => { g.translate(x, y, z); return g; };
   const PX = 58, PZ = 46;
@@ -208,17 +220,28 @@ export function buildSite(root, { GROUND, B1, B2, night }) {
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       const w = 15 + r() * 8, d = 11 + r() * 4, x = ox + sx * (12 + r() * 2), z = oz + sz * (9.6 + r() * 1.2), fl = r() < 0.07 ? 11 + Math.floor(r() * 5) : 3 + Math.floor(r() * 5), h = fl * 3.1;
       if (r() < 0.1 || !outside(x, z, Math.max(w, d) / 2)) { if (outside(x, z, 3)) for (let i = 0; i < 7; i++) cityTrees.push([x + (r() - 0.5) * 18, z + (r() - 0.5) * 14, 0.9 + r() * 0.7]); continue; }
-      walls[Math.floor(r() * 3)].push(put(metreBox(w, h, d), x, Y + h / 2, z));
-      roofs.push([x, Y + h + 0.05, z, w - 0.6, 0.12, d - 0.6]); for (const [a, b, c, e] of [[0, d / 2, w, 0.3], [0, -d / 2, w, 0.3], [w / 2, 0, 0.3, d], [-w / 2, 0, 0.3, d]]) tanks.push([x + a, Y + h + 0.35, z + b, c, 0.8, e]);
-      tanks.push([x + (r() - 0.5) * w * 0.4, Y + h + 1.3, z + (r() - 0.5) * d * 0.3, 3.4, 2.5, 3]);
-      const n = 2 + Math.floor(r() * 4); for (let i = 0; i < n; i++) { const tx = x - w * 0.36 + i * w * 0.18, tz = z + d * 0.26; tanks.push([tx, Y + h + 1.1, tz, 1.3, 0.55, 0.55]); panels.push([tx, Y + h + 0.6, tz + 0.95, 1.2, 0.08, 1.5]); }
+      const kind = fl > 9 ? 3 + Math.floor(r() * 2) : Math.floor(r() * 3.7), tone = tones[Math.floor(r() * tones.length)], lift = fl > 3 && r() < 0.45 ? 2.9 : 0;   // on pilotis
+      const mass = (mx, mz, mw, md, mh, y0) => {
+        walls[kind].push(tint(put(metreBox(mw, mh - y0, md), mx, Y + y0 + (mh - y0) / 2, mz), tone)); if (y0) bases.push([mx, Y + y0 / 2, mz, mw * 0.72, y0, md * 0.7]);
+        roofs.push([mx, Y + mh + 0.05, mz, mw - 0.6, 0.12, md - 0.6]); for (const [a, b, c, e] of [[0, md / 2, mw, 0.3], [0, -md / 2, mw, 0.3], [mw / 2, 0, 0.3, md], [-mw / 2, 0, 0.3, md]]) tanks.push([mx + a, Y + mh + 0.35, mz + b, c, 0.8, e]); };
+      if (fl <= 4 && r() < 0.4) { walls[kind].push(tint(put(metreBox(w * 0.8, h, d), x, Y + h / 2, z), tone)); hips.push([x, Y + h, z, w * 0.8 + 1, 2.6, d + 1]); }   // old houses with a tiled hip roof
+      else {
+        const plan = r(); mass(x, z, w, d, h, lift);
+        if (plan < 0.4) { const ww = w * 0.42, sd = r() < 0.5 ? -1 : 1, h2 = Math.max(6.2, h - 3.1 * (1 + Math.floor(r() * 2))); mass(x + sd * (w - ww) / 2, z - sz * (d / 2 + 2.1), ww, 4.4, h2, 0); }               // a lower wing
+        else if (plan < 0.65 && fl > 4) mass(x + (r() - 0.5) * w * 0.3, z, w * 0.52, d * 0.62, h + 3.1, h);                                                                                                       // setback top floor
+        tanks.push([x + (r() - 0.5) * w * 0.4, Y + h + 1.3, z + (r() - 0.5) * d * 0.3, 3.4, 2.5, 3]);
+        const n = 2 + Math.floor(r() * 4), gs = r() < 0.5 ? 1 : -1; for (let i = 0; i < n; i++) { const tx = x - w * 0.36 + i * w * 0.18, tz = z + gs * d * 0.26; tanks.push([tx, Y + h + 1.1, tz, 1.3, 0.55, 0.55]); panels.push([tx, Y + h + 0.6, tz + 0.95, 1.2, 0.08, 1.5]); }
+      }
       for (let i = 0; i < 3; i++) { const a = r() * 6.283; const tx = x + Math.cos(a) * (w / 2 + 2.6), tz = z + Math.sin(a) * (d / 2 + 2.4); if (outside(tx, tz, 2)) cityTrees.push([tx, tz, 0.8 + r() * 0.7]); }
     }
   }
   walls.forEach((l, i) => { if (!l.length) return; const m = add(mergeGeometries(l), kinds[i], city); m.castShadow = true; });
-  const ub = new THREE.BoxGeometry(1, 1, 1);
+  const ub = new THREE.BoxGeometry(1, 1, 1), hip = new THREE.CylinderGeometry(0.28, 0.7071, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0).toNonIndexed(); hip.computeVertexNormals();
+  inst(hip, tileM, hips, city, true); inst(ub, darkM, bases, city, false);
   inst(ub, roofM, roofs, city, false); inst(ub, whiteM, tanks, city, true); inst(ub, panelM, panels, city, false); inst(ub, roadM, roads, city, false);
-  inst(crownGeo(4, 1, 63), treeM, cityTrees.map(([x, z, s], i) => [x, Y + 3.6 * s, z, 3 * s, 2.7 * s, 3 * s, r() * 6, greensT[i % 5]]), city, true);
+  // full crowns next to the plot, light ones further away
+  const ct = cityTrees.map(([x, z, s], i) => [x, Y + 3.6 * s, z, 3 * s, 2.7 * s, 3 * s, r() * 6, greensT[i % 5]]), nearT = t => Math.hypot(t[0] - CX, t[2] - CZ) < 105;
+  inst(crownGeo(4, 1, 63), treeM, ct.filter(nearT), city, true); inst(crownGeo(5, 0, 63), treeM, ct.filter(t => !nearT(t)), city, false);
 
   return { site, city, haze };
 }

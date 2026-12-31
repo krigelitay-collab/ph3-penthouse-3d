@@ -97,7 +97,7 @@ export const terraceEdges = [
 // Rooms for labels, tour and the "where am I" HUD. rect(s) + label + plan dimensions.
 export const rooms = [
   { id: 'living', name: 'סלון', en: 'Living room', dims: '7.98 × 6.49', area: 51.8, rects: [[0, 4.2, 7.98, 8.13]], label: [4.2, 6.4] },
-  { id: 'dining', name: 'פינת אוכל', en: 'Dining', dims: 'החלל הציבורי 13.89 × 6.49', area: null, rects: [[0, 1.64, 6.0, 4.2]], label: [2.4, 2.9] },
+  { id: 'dining', name: 'פינת אוכל', en: 'Dining', dims: 'כל החלל הציבורי 13.89 × 6.49', area: null, rects: [[0, 1.64, 6.0, 4.2]], label: [2.4, 2.9] },
   { id: 'kitchen', name: 'מטבח', en: 'Kitchen', dims: 'רוחב 6.31', area: 19.8, rects: [[3.2, 0, 9.57, 1.64], [6.0, 1.64, 9.57, 4.2]], label: [6.6, 1.0] },
   { id: 'entry', name: 'כניסה ומבואה', en: 'Entrance hall', dims: '', area: 12.4, rects: [[7.98, 4.2, 13.0, 6.26]], label: [10.1, 5.3] },
   { id: 'corridor', name: 'מסדרון', en: 'Hallway', dims: '', area: 9.5, rects: [[13.0, 3.31, 18.87, 4.36], [17.21, 4.36, 18.87, 6.25], [9.57, 3.31, 13.0, 4.2]], label: [16.4, 3.85] },

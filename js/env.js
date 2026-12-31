@@ -22,8 +22,8 @@ export function buildEnvironment(scene, sun) {
   const sky = new Sky(); sky.scale.setScalar(45000); root.add(sky);
   const su = sky.material.uniforms; su.turbidity.value = 6; su.rayleigh.value = 1.6; su.mieCoefficient.value = 0.004; su.mieDirectionalG.value = 0.85;
   // the analytic sky is far brighter than the photo below it: pull it down so blue survives the tone mapping
-  sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( pow( retColor, vec3( 1.25 ) ) * 0.62 + uDusk * mix( vec3( 0.10, 0.135, 0.25 ), vec3( 0.006, 0.013, 0.045 ), smoothstep( -0.03, 0.55, direction.y ) ), 1.0 );').replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG; uniform float uDusk;');
-  su.uDusk = { value: 0 };   // deep-blue city night instead of a black sky
+  sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'float lumS = dot( retColor, vec3( 0.3, 0.5, 0.2 ) ); lumS = lumS / ( 1.0 + uGold * 1.1 * lumS ); float tow = pow( max( 0.0, dot( normalize( direction.xz ), normalize( vSunDirection.xz ) ) ), 2.0 ), lowS = 1.0 - smoothstep( 0.0, 0.3, direction.y ); vec3 goldS = lumS * mix( vec3( 0.60, 0.86, 1.28 ), vec3( 1.34, 0.93, 0.60 ), clamp( lowS * ( 0.62 + 0.38 * tow ) + 0.22 * tow, 0.0, 1.0 ) ); retColor = mix( retColor, goldS, uGold ); vec3 tw = mix( mix( vec3( 0.40, 0.27, 0.25 ), vec3( 0.85, 0.40, 0.16 ), pow( max( 0.0, dot( normalize( direction.xz ), normalize( vSunDirection.xz ) ) ), 3.0 ) ), vec3( 0.075, 0.125, 0.27 ), smoothstep( -0.02, 0.42, direction.y ) ); gl_FragColor = vec4( pow( retColor, vec3( 1.25 ) ) * 0.62 * ( 1.0 - 0.6 * uTwi ) + uTwi * tw * 0.62 + uDusk * mix( vec3( 0.066, 0.085, 0.165 ), vec3( 0.006, 0.013, 0.045 ), smoothstep( -0.03, 0.55, direction.y ) ), 1.0 );').replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG; uniform float uDusk; uniform float uTwi; uniform float uGold;');
+  su.uDusk = { value: 0 }; su.uTwi = { value: 0 }; su.uGold = { value: 0 };   // deep-blue city night instead of a black sky
   // stars
   const sg = new THREE.BufferGeometry(); const sp = []; const rr = seeded(9);
   for (let i = 0; i < 2500; i++) { const th = rr() * 6.283, ph = Math.acos(rr() * 0.95); const R = 20000; sp.push(R * Math.sin(ph) * Math.cos(th), R * Math.cos(ph), R * Math.sin(ph) * Math.sin(th)); }
@@ -41,12 +41,12 @@ export function buildEnvironment(scene, sun) {
     map: { value: pano }, lights: { value: plights },
     top: { value: 6.33 * Math.PI / 180 }, bot: { value: -45 * Math.PI / 180 },
     N2: { value: N.clone() }, E2: { value: E.clone() },
-    tint: { value: new THREE.Color(1, 1, 1) }, haze: { value: new THREE.Color('#c9d3dc') }, hazeK: { value: 0.25 }, night: { value: 0 }, low: { value: 0 },
+    tint: { value: new THREE.Color(1, 1, 1) }, haze: { value: new THREE.Color('#c9d3dc') }, hazeK: { value: 0.25 }, night: { value: 0 }, low: { value: 0 }, lum: { value: 1 },
   };
   const backdrop = new THREE.Mesh(new THREE.SphereGeometry(16000, 48, 24), new THREE.ShaderMaterial({
     uniforms: bdU, side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false, fog: false,
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D map, lights; uniform float top, bot, hazeK, night, low; uniform vec2 N2, E2; uniform vec3 tint, haze; varying vec3 vW;
+    fragmentShader: `uniform sampler2D map, lights; uniform float top, bot, hazeK, night, low, lum; uniform vec2 N2, E2; uniform vec3 tint, haze; varying vec3 vW;
       void main(){
         vec3 d = normalize(vW - cameraPosition);
         float el = asin(clamp(d.y, -1.0, 1.0));
@@ -54,12 +54,18 @@ export function buildEnvironment(scene, sun) {
         float az = atan(dot(d.xz, E2), dot(d.xz, N2));
         vec2 uv = vec2(fract(az / 6.2831853 - 0.75), (el - bot) / (top - bot));
         vec4 c = texture2D(map, uv);
-        if (c.a < 0.02) discard;
+        float cut = smoothstep(0.35, 0.9, c.a); if (cut < 0.02) discard;
+        if (c.a < 0.98) c.rgb = texture2D(map, uv - vec2(0.0, 0.014)).rgb * mix(0.8, 1.0, c.a);   // the photo's own bright sky clings to the roof line: take the colour from just inside the buildings
         float k = hazeK * (1.0 - smoothstep(0.0, 0.16, abs(el)));
-        vec3 col = mix(c.rgb * tint, haze, k);
-        col = mix(col, haze * 0.8, low * smoothstep(0.1, 0.3, -el) * 0.85);   // from outside, the 3D neighbourhood takes over below the horizon
-        col = col * (1.0 - night * 0.94) + texture2D(lights, uv).r * smoothstep(0.7, 0.98, c.a) * vec3(1.0, 0.72, 0.42) * night * 1.25 + vec3(0.06, 0.035, 0.02) * night * (1.0 - smoothstep(0.0, 0.08, abs(el)));
-        gl_FragColor = vec4(col, c.a);
+        vec3 col = mix(c.rgb * tint, haze, k) * lum;
+        col = mix(col, haze * 0.8 * lum, low * smoothstep(0.1, 0.3, -el) * 0.85);   // from outside, the 3D neighbourhood takes over below the horizon
+        // night: the same buildings under city glow (cool moonlight, warm light rising from the streets), with their own windows lit
+        float lp = dot(c.rgb, vec3(0.3, 0.55, 0.15)), up = smoothstep(-0.55, 0.02, el);
+        vec3 dark = pow(lp, 1.35) * mix(vec3(0.105, 0.085, 0.075), vec3(0.06, 0.075, 0.125), up) + vec3(0.075, 0.042, 0.022) * (1.0 - smoothstep(0.0, 0.13, abs(el))) * 0.8;
+        vec3 w = texture2D(lights, uv).rgb; w *= w * smoothstep(0.7, 0.98, c.a);
+        float on = max(night, 0.7 * (1.0 - smoothstep(0.12, 0.6, lum)));
+        col = mix(col, mix(dark, haze * 0.6, low * smoothstep(0.1, 0.3, -el) * 0.85), night) + w * on * (1.0 - low * smoothstep(0.1, 0.3, -el)) * 1.5;
+        gl_FragColor = vec4(col, cut);
         #include <colorspace_fragment>
       }`,
   }));
@@ -104,13 +110,16 @@ export function buildEnvironment(scene, sun) {
     const nf = THREE.MathUtils.smoothstep(-elD, -2, 9);           // 0 day .. 1 night
     const golden = THREE.MathUtils.smoothstep(elD, -4, 2) * (1 - THREE.MathUtils.smoothstep(elD, 6, 22));
     state.night = nf; state.golden = golden; state.el = elD; state.sunDir = sunDir;
-    su.rayleigh.value = 1.2 + golden * 1.8; su.turbidity.value = 5 + golden * 6;
+    su.rayleigh.value = 1.2 + golden * 1.8; su.turbidity.value = 5 + golden * 2.5;
     starMat.opacity = 0;   // no visible stars over a lit metro area
     for (const m of night) m.emissiveIntensity = nf * (m.userData.nightK ?? 1.3);
-    bdU.night.value = nf; su.uDusk.value = nf;
-    bdU.tint.value.setRGB(1, 1 - golden * 0.16, 1 - golden * 0.32).multiplyScalar(1 - golden * 0.12);
-    bdU.haze.value.set(golden > 0.3 ? '#e6c7a8' : '#c9d3dc').lerp(new THREE.Color('#141a28'), nf);
-    site.haze.value.copy(bdU.haze.value).multiplyScalar(0.82);
+    // the photo was taken in full daylight: dim and cool it along with the real sun, so city and sky darken together
+    const day = THREE.MathUtils.smoothstep(elD, -8, 16), twi = THREE.MathUtils.smoothstep(elD, -10, -2) * (1 - THREE.MathUtils.smoothstep(elD, 1, 9));
+    state.day = day; state.twi = twi;
+    bdU.night.value = nf; su.uDusk.value = nf; su.uTwi.value = twi; su.uGold.value = THREE.MathUtils.smoothstep(elD, -1, 6) * (1 - THREE.MathUtils.smoothstep(elD, 14, 30)); bdU.lum.value = 0.1 + 0.9 * Math.pow(day, 0.9);
+    bdU.tint.value.setRGB(1, 1 - golden * 0.14, 1 - golden * 0.28).lerp(new THREE.Color(0.82, 0.84, 1.08), twi * 0.65);
+    bdU.haze.value.set('#c9d3dc').lerp(new THREE.Color('#dcb489'), THREE.MathUtils.smoothstep(golden, 0.05, 0.8)).lerp(new THREE.Color('#8f8396'), twi * 0.7).lerp(new THREE.Color('#141a28'), nf);
+    site.haze.value.copy(bdU.haze.value).multiplyScalar(0.82 * (nf > 0.5 ? 1 : 0.35 + 0.65 * day));
     return state;
   }
   function update(dt, t) {
