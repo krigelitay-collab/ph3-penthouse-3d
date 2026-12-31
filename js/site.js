@@ -100,6 +100,7 @@ function metreBox(w, h, d, tw = 12, th = 12.4) {
 export function buildSite(root, { GROUND, B1, B2, night }) {
   const site = new THREE.Group(); site.name = 'site'; root.add(site);
   const city = new THREE.Group(); city.name = 'city'; root.add(city);
+  const streets = new THREE.Group(); streets.name = 'streets'; root.add(streets);
   const Y = GROUND, r = seeded(21), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0);
   const S = o => new THREE.MeshStandardMaterial(o);
   const M = {
@@ -185,7 +186,7 @@ export function buildSite(root, { GROUND, B1, B2, night }) {
     inst(new THREE.BoxGeometry(2, 0.45, 0.55), M.deck, [0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * 6.283 + 0.4; return [43 + Math.cos(a) * 6.9, Y + 0.6, 21.5 + Math.sin(a) * 6.9, 1, 1, 1, -a + Math.PI / 2]; })); }
 
   // ===== streets around the plot =====
-  const st = (x1, z1, x2, z2) => { rect(x1, z1, x2, z2, 0.12, M.road); const hor = x2 - x1 > z2 - z1, c = hor ? (z1 + z2) / 2 : (x1 + x2) / 2, d = []; for (let a = (hor ? x1 : z1) + 2; a < (hor ? x2 : z2) - 2; a += 5) d.push(hor ? [a, Y + 0.15, c, 2.2, 0.02, 0.14] : [c, Y + 0.15, a, 0.14, 0.02, 2.2]); inst(new THREE.BoxGeometry(1, 1, 1), M.line, d, site, false); };
+  const st = (x1, z1, x2, z2) => { rect(x1, z1, x2, z2, 0.12, M.road, streets); const hor = x2 - x1 > z2 - z1, c = hor ? (z1 + z2) / 2 : (x1 + x2) / 2, d = []; for (let a = (hor ? x1 : z1) + 2; a < (hor ? x2 : z2) - 2; a += 5) d.push(hor ? [a, Y + 0.15, c, 2.2, 0.02, 0.14] : [c, Y + 0.15, a, 0.14, 0.02, 2.2]); inst(new THREE.BoxGeometry(1, 1, 1), M.line, d, streets, false); };
   st(-150, Z2 + 3, 205, Z2 + 12); st(-150, Z1 - 12, 205, Z1 - 3); st(X1 - 11, -150, X1 - 3, 150); st(X2 + 3, -150, X2 + 11, 150);
   // cars: rounded two-box bodies, parked along the kerbs and a few on the move
   { const body = mergeGeometries([new THREE.BoxGeometry(4.3, 0.62, 1.78).translate(0, 0.62, 0), new THREE.BoxGeometry(4.0, 0.2, 1.7).translate(0, 1.0, 0)]), cab = new THREE.CylinderGeometry(0.98, 1.42, 0.62, 4, 1).rotateY(Math.PI / 4).scale(1.28, 1, 0.86).translate(-0.15, 1.36, 0);
@@ -195,7 +196,7 @@ export function buildSite(root, { GROUND, B1, B2, night }) {
     for (let z = Z1 + 4; z < Z2; z += 6.1) { if (r() < 0.55) cars.push([X1 - 4.2, z, Math.PI / 2]); if (r() < 0.55) cars.push([X2 + 4.2, z, Math.PI / 2]); }
     for (const u of [0.3, 0.52, 0.71]) { const p = road.userData.curve.getPointAt(u), t = road.userData.curve.getTangentAt(u); cars.push([p.x - t.z * 1.6, p.z + t.x * 1.6, Math.atan2(-t.z, t.x), 0.24]); }
     const L = cars.map(([x, z, a, dy = 0], i) => [x, Y + 0.13 + dy, z, 1, 1, 1, a, cols[Math.floor(r() * cols.length)]]);
-    inst(body, S({ color: '#ffffff', roughness: 0.3, metalness: 0.35 }), L); const dark = L.map(l => l.slice(0, 7)); inst(cab, S({ color: '#1d2328', roughness: 0.12, metalness: 0.5 }), dark); inst(wh, S({ color: '#17181a', roughness: 0.9 }), dark); }
+    inst(body, S({ color: '#ffffff', roughness: 0.3, metalness: 0.35 }), L, streets); const dark = L.map(l => l.slice(0, 7)); inst(cab, S({ color: '#1d2328', roughness: 0.12, metalness: 0.5 }), dark, streets); inst(wh, S({ color: '#17181a', roughness: 0.9 }), dark, streets); }
 
   // ===== neighbourhood: low-rise blocks out to ~300 m, dissolving into the panorama =====
   const CX = 27, CZ = -3, R0 = 235, R1 = 330;
@@ -243,5 +244,5 @@ export function buildSite(root, { GROUND, B1, B2, night }) {
   const ct = cityTrees.map(([x, z, s], i) => [x, Y + 3.6 * s, z, 3 * s, 2.7 * s, 3 * s, r() * 6, greensT[i % 5]]), nearT = t => Math.hypot(t[0] - CX, t[2] - CZ) < 105;
   inst(crownGeo(4, 1, 63), treeM, ct.filter(nearT), city, true); inst(crownGeo(5, 0, 63), treeM, ct.filter(t => !nearT(t)), city, false);
 
-  return { site, city, haze };
+  return { site, city, streets, haze };
 }

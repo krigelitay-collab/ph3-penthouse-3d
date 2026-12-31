@@ -19,7 +19,7 @@ export function createMaterials(renderer) {
     steelDoor: S({ color: '#8f9192', roughness: 0.45, metalness: 0.7 }),
     slab: S({ color: '#bdb8b0', roughness: 0.9 }),
     poche: S({ color: '#5b5651', roughness: 0.95 }),
-    neighbour: S({ color: '#dcd8d1', roughness: 0.92 }),   // rest of the floor: building core + neighbouring flats (closed mass)
+    neighbour: S({ color: '#c3bdb3', roughness: 0.92 }),   // rest of the floor: building core + neighbouring flats (closed mass)
     lobbyFloor: S({ color: '#cfc8bd', roughness: 0.35 }),
     roof: S({ color: '#d6d1c8', roughness: 0.9 }),
     soil: S({ color: '#3b2f25', roughness: 1 }),
@@ -91,6 +91,9 @@ async function bitmap(url) {
   const b = await r.blob();
   return createImageBitmap(b, { colorSpaceConversion: 'none' });
 }
+// textiles: average colour of the photo, so a style's colour is the colour on screen and the photo only adds the weave
+const SOFT = new Set(['linen', 'boucle', 'velvet']);
+function average(img) { try { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data, k = new THREE.Color(0, 0, 0), t = new THREE.Color(); for (let i = 0; i < d.length; i += 4) k.add(t.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace)); return k.multiplyScalar(4 / d.length); } catch { return null; } }
 export function loadTex(name, onProgress) {
   if (cache.has(name)) return cache.get(name);
   const p = (async () => {
@@ -99,7 +102,7 @@ export function loadTex(name, onProgress) {
     const [a, n] = await Promise.all([bitmap(`assets/tex/${name}.jpg`).then(trim), bitmap(`assets/tex/${name}_n.jpg`).then(trim).catch(() => null)]);
     const mk = (img, srgb) => { if (!img) return null; const t = new THREE.Texture(img); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
     onProgress && onProgress(name);
-    return { map: mk(a, true), normal: mk(n, false) };
+    return { map: mk(a, true), normal: mk(n, false), avg: SOFT.has(name) ? average(a) : null };
   })();
   cache.set(name, p);
   return p;
@@ -137,7 +140,7 @@ export async function applyStyle(mats, style) {
   await preload([...new Set(Object.values(defs).filter(d => d.tex).map(d => d.tex[0]))]);
   for (const [k, d] of Object.entries(defs)) {
     const mat = mats[k]; if (!mat) continue;
-    mat.color.set(d.color || '#ffffff');
+    mat.color.set(d.color || '#ffffff'); if (d.tex && SOFT.has(d.tex[0])) { const a = (await loadTex(d.tex[0])).avg; if (a) { mat.color.r = Math.min(3, mat.color.r / a.r); mat.color.g = Math.min(3, mat.color.g / a.g); mat.color.b = Math.min(3, mat.color.b / a.b); } }
     mat.roughness = d.rough ?? 0.8; mat.metalness = d.metal ?? 0;
     if (d.tex) {
       const t = await loadTex(d.tex[0]);

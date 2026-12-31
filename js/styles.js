@@ -35,7 +35,7 @@ export const STYLES = [
       metal: { color: '#1b1a19', rough: 0.45, metal: 0.6 },
       frame: { color: '#232221', rough: 0.4, metal: 0.5 },
       rug: { tex: ['jute', 0.6], color: '#e6dccb', rough: 1 },
-      deck: { tex: ['teak_deck', 2.4], color: '#e9d6bd', rough: 0.75 },
+      deck: { tex: ['teak_deck', 2.4], color: '#cfc9c6', rough: 0.75 },
       outdoor: { tex: ['linen', 0.5], color: '#e7e0d4', rough: 0.95 },
       ceramic: { color: '#d8cfc2', rough: 0.6 },
       lampShade: { color: '#fff6e6', rough: 0.9, emissive: '#ffd9a0' },

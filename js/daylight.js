@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { walls, openings, rooms, roomAt, terraceRoof } from './plan.js';
+import { LM, VOL, FILE_W, FILE_H } from './lightmap.js';
 
 // Lamps: one plain loop instead of a copy of the shading code per lamp (programs compile several times faster), and
 // a lamp that is off or out of its 6.5 m reach is skipped for that pixel.
@@ -13,7 +14,7 @@ import { walls, openings, rooms, roomAt, terraceRoof } from './plan.js';
 // through the glazing (with the walls in the way) plus light bounced on inside the room. Materials multiply their
 // ambient light by this map, so rooms are bright at the glass and fall off towards the corridor, as in a photograph.
 const X0 = -6.2, Z0 = -1.4, S = 0.1, W = 292, D = 168, N = W * D;
-export const dayU = { dayMap: { value: null }, dayK: { value: 0 }, dayRect: { value: new THREE.Vector4(X0, Z0, 1 / (W * S), 1 / (D * S)) } };
+export const dayU = { cutCol: { value: new THREE.Color('#4a4038') }, dayMap: { value: null }, dayK: { value: 0 }, lmMap: { value: null }, lmK: { value: 0 }, skyE: { value: new THREE.Color(2, 2, 2) }, sunW: { value: new THREE.Color(0, 0, 0) }, sunE: { value: new THREE.Color(0, 0, 0) }, lampC: { value: new THREE.Color(0, 0, 0) }, dayRect: { value: new THREE.Vector4(X0, Z0, 1 / (W * S), 1 / (D * S)) } };
 let level = null;
 export const dayAt = (x, z) => { if (!level) return 1; const i = Math.round((x - X0) / S), j = Math.round((z - Z0) / S); return i < 0 || j < 0 || i >= W || j >= D ? 1 : level[j * W + i]; };
 
@@ -70,18 +71,43 @@ export function bakeDaylight() {
   const t = new THREE.DataTexture(out, W, D, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; dayU.dayMap.value = t;
 }
 
+// reading the baked light: the map for walls, floors and ceilings, the probes (six directions, six heights) for the rest
+const BAKED = `
+  varying vec2 vLm; uniform sampler2D lmMap; uniform float lmK; uniform vec3 skyE, sunW, sunE, lampC;
+  bool bakedArea( vec3 p ) { return p.y > -0.4 && p.y < 3.05 && p.x > -5.6 && p.x < 22.3 && p.z > -0.62 && p.z < 14.95 && ( p.z > 6.85 || p.x > -0.12 ); }
+  vec4 baked( vec2 uv ) { vec3 a = texture2D( lmMap, uv ).rgb; float l = texture2D( lmMap, uv + vec2( 0.5, 0.0 ) ).r; a *= a; a *= a; l *= l; return vec4( a * vec3( 1.4, 0.7, 0.7 ), l * l * 3.0 ); }
+  vec4 probeAt( float f, float y, vec2 g ) { return baked( vec2( ( f * ${VOL.w}.0 + g.x + 0.5 ) / ${FILE_W}.0, 1.0 - ( ${LM}.0 + y * ${VOL.d}.0 + g.y + 0.5 ) / ${FILE_H}.0 ) ); }
+  vec4 probes( vec3 p, vec3 n ) {
+    vec2 g = clamp( vec2( p.x - ${VOL.x0.toFixed(4)}, p.z - ${VOL.z0.toFixed(4)} ) * ${(1 / VOL.s).toFixed(4)}, vec2( 0.0 ), vec2( ${VOL.w - 1}.0, ${VOL.d - 1}.0 ) );
+    float y = p.y < ${VOL.ys[1]} ? ( p.y - ${VOL.ys[0]} ) / ${(VOL.ys[1] - VOL.ys[0]).toFixed(3)} : p.y < ${VOL.ys[2]} ? 1.0 + ( p.y - ${VOL.ys[1]} ) / ${(VOL.ys[2] - VOL.ys[1]).toFixed(3)} : p.y < ${VOL.ys[3]} ? 2.0 + ( p.y - ${VOL.ys[2]} ) / ${(VOL.ys[3] - VOL.ys[2]).toFixed(3)} : p.y < ${VOL.ys[4]} ? 3.0 + ( p.y - ${VOL.ys[3]} ) / ${(VOL.ys[4] - VOL.ys[3]).toFixed(3)} : 4.0 + ( p.y - ${VOL.ys[4]} ) / ${(VOL.ys[5] - VOL.ys[4]).toFixed(3)};
+    y = clamp( y, 0.0, 5.0 ); float y0 = min( floor( y ), 4.0 ), fy = y - y0; vec3 w = n * n; vec3 f = vec3( n.x > 0.0 ? 0.0 : 1.0, n.y > 0.0 ? 2.0 : 3.0, n.z > 0.0 ? 4.0 : 5.0 );
+    return mix( w.x * probeAt( f.x, y0, g ) + w.y * probeAt( f.y, y0, g ) + w.z * probeAt( f.z, y0, g ), w.x * probeAt( f.x, y0 + 1.0, g ) + w.y * probeAt( f.y, y0 + 1.0, g ) + w.z * probeAt( f.z, y0 + 1.0, g ), fy );
+  }
+`;
 // shader patch shared by every material of the flat
 function patch(sh) {
   Object.assign(sh.uniforms, dayU);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDayP;').replace('#include <project_vertex>', `#include <project_vertex>
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDayP; attribute vec2 lmUv; varying vec2 vLm;').replace('#include <project_vertex>', `#include <project_vertex>
+    vLm = lmUv;
     vec4 dayP = vec4( transformed, 1.0 );
     #ifdef USE_INSTANCING
       dayP = instanceMatrix * dayP;
     #endif
     vDayP = ( modelMatrix * dayP ).xyz;`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDayP; uniform sampler2D dayMap; uniform float dayK; uniform vec4 dayRect;').replace('#include <lights_fragment_end>', `
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDayP; uniform sampler2D dayMap; uniform float dayK; uniform vec4 dayRect;' + BAKED).replace('#include <lights_fragment_end>', `
     #if defined( RE_IndirectDiffuse )
-    if ( dayK > 0.001 ) {
+    if ( lmK > 0.0 ) {
+      vec3 bN = inverseTransformDirection( normal, viewMatrix ), gN = inverseTransformDirection( geometryNormal, viewMatrix );
+      if ( bakedArea( vDayP ) ) {
+        vec4 L = vLm.x > 0.0 ? baked( vLm ) * ( 1.0 + 0.6 * ( dot( bN, gN ) - 1.0 ) ) : probes( vDayP + gN * 0.1, bN );
+        float lev = 1.32 * L.x / ( L.x + 0.075 );
+        vec3 tone = mix( vec3( 1.06, 0.985, 0.89 ), vec3( 0.97, 1.0, 1.05 ), smoothstep( 0.02, 0.3, L.x ) );      // sky light at the glass, light off oak and plaster deeper in
+        vec3 lamps = lampC * L.w;
+        vec3 E = skyE * lev * tone + sunW * L.y + sunE * L.z + lamps;
+        irradiance = mix( irradiance, E, lmK ); iblIrradiance *= 1.0 - lmK;
+        radiance *= mix( 1.0, clamp( dot( E, vec3( 0.16 ) ), 0.03, 1.2 ), lmK );
+      }
+    } else if ( dayK > 0.001 ) {
       vec3 dayN = inverseTransformDirection( geometryNormal, viewMatrix );
       vec4 dl = texture2D( dayMap, ( vDayP.xz + dayN.xz * 0.16 - dayRect.xy ) * dayRect.zw );
       float dk = dayK * step( -0.4, vDayP.y ) * step( vDayP.y, 3.05 );
@@ -92,10 +118,41 @@ function patch(sh) {
       irradiance *= mul; iblIrradiance *= mul; radiance *= mix( 1.0, 0.25 + 0.75 * lev, dk );
     }
     #endif
-    #include <lights_fragment_end>`);
+    #include <lights_fragment_end>`)
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    #ifdef CUT
+      if ( cutAway( vDayP ) ) discard;
+    #endif`).replace('#include <opaque_fragment>', `
+    #ifdef CUT
+      if ( ! gl_FrontFacing ) outgoingLight = cutCol;
+    #endif
+    #include <opaque_fragment>`).replace('varying vec3 vDayP;', 'varying vec3 vDayP;' + CUT_FN);
+}
+// Bird's-eye section: everything of the flat above 1.45 m is sliced off, and the inside of a sliced wall shows as a flat dark face,
+// like a card model. The terrace keeps its umbrella and trees.
+const CUT_FN = `
+    #ifdef CUT
+      uniform vec3 cutCol;
+      bool cutAway( vec3 p ) { return p.y > 1.45 && p.y < 3.7 && p.x > -0.4 && ( p.z < 8.5 || p.x > 6.1 ); }
+    #endif
+    `;
+const cutPatch = sh => { Object.assign(sh.uniforms, dayU);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDayP;').replace('#include <project_vertex>', '#include <project_vertex>\n vec4 dayP = vec4( transformed, 1.0 );\n #ifdef USE_INSTANCING\n dayP = instanceMatrix * dayP;\n #endif\n vDayP = ( modelMatrix * dayP ).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vDayP;' + CUT_FN + 'void main() {\n if ( cutAway( vDayP ) ) discard;'); };
+const cutDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), cutNormal = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending });
+for (const m of [cutDepth, cutNormal]) { m.defines = { CUT: '' }; m.onBeforeCompile = cutPatch; }
+let cutOn = false;
+export function setCut(on, mats, groups, gtao) {
+  if (on === cutOn) return; cutOn = on;
+  for (const m of Object.values(mats)) { if (!m.isMeshStandardMaterial) continue; m.userData.side ??= m.side;
+    if (on) m.defines.CUT = ''; else delete m.defines.CUT;
+    if (!m.transparent && !m.alphaTest) { m.side = on ? THREE.DoubleSide : m.userData.side; m.shadowSide = on && m.userData.side === THREE.FrontSide ? THREE.BackSide : null; }
+    m.needsUpdate = true; }
+  for (const g of groups) g.traverse(o => { if (o.isMesh && !o.material.alphaTest && !o.material.transparent) o.customDepthMaterial = on ? cutDepth : undefined; });
+  if (gtao) { gtao.userNormal ??= gtao.normalMaterial; gtao.normalMaterial = on ? cutNormal : gtao.userNormal; }
 }
 // panes: lamps must not show up as hard white dots in them
-function patchGlass(sh) { patch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.04;'); }
+function patchGlass(sh) { patch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.04; reflectedLight.directDiffuse *= 0.05; reflectedLight.indirectDiffuse *= 0.3;'); }
 const GLASS = new Set(['glass', 'glassRail', 'glassShower']);
 export function lightWithDay(mats) { for (const k of GLASS) if (mats[k]) { mats[k].onBeforeCompile = patchGlass; mats[k].customProgramCacheKey = () => 'pane'; mats[k].needsUpdate = true; }
   for (const m of Object.values(mats)) if (m.isMeshStandardMaterial && m.onBeforeCompile !== patch && m.onBeforeCompile !== patchGlass) { m.onBeforeCompile = patch; m.needsUpdate = true; } }

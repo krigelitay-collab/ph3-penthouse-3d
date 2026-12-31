@@ -68,19 +68,25 @@ body[data-mode=walk] #filmbtn,body[data-mode=tour] #filmbtn{display:none}
 body.rec>*:not(#c):not(.labels){display:none!important}
 body.rec .rl{padding:9px 14px;border-radius:12px}body.rec .rl b{font-size:22px}body.rec .rl span{font-size:18px}body.rec .rl small{font-size:15px}body.rec .rl.sm b{font-size:17px}body.rec .rl.sm span{font-size:15px}
 /* side panel */
-#panel{position:fixed;top:18px;inset-inline-end:18px;bottom:96px;width:300px;z-index:5;padding:16px;display:flex;flex-direction:column;gap:16px;overflow:auto;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+#panel{position:fixed;top:18px;inset-inline-end:18px;bottom:96px;width:300px;z-index:5;padding:16px;display:flex;flex-direction:column;gap:15px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
 body.panel-closed #panel{transform:translateX(-340px);opacity:0;pointer-events:none}
-#panel h3{font:600 13px/1 Assistant;margin:0 0 10px;color:var(--mute)}
-#styles{display:grid;gap:10px}
-.card{display:grid;grid-template-columns:86px 1fr;grid-template-rows:auto auto 1fr;column-gap:12px;text-align:start;padding:8px;border-radius:12px;border:1px solid transparent;transition:background .2s,border-color .2s}
+#panel h3{font:600 13px/1 Assistant;margin:0 0 8px;color:var(--mute)}
+#panel::after{content:"";position:sticky;bottom:-16px;flex:none;height:34px;margin:-40px -16px -16px;background:linear-gradient(transparent,rgba(20,18,16,.92));pointer-events:none}
+#styles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.card{display:flex;flex-direction:column;gap:5px;text-align:start;padding:5px 5px 7px;border-radius:11px;border:1px solid transparent;transition:background .2s,border-color .2s}
 .card:hover{background:rgba(255,255,255,.06)}
 .card.on{border-color:var(--accent);background:rgba(255,255,255,.08)}
-.card img{grid-row:1/4;width:86px;height:64px;object-fit:cover;border-radius:8px}
-.card .cn{font:500 18px/1.15 'Frank Ruhl Libre',serif}
-.card .ce{font-size:13px;color:var(--mute)}
-.card .sw{display:flex;gap:4px;align-self:end}
-.card .sw i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
-#moodbtn{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);font-weight:600}
+.card img{width:100%;height:58px;object-fit:cover;border-radius:7px}
+.card .cn{font:500 15.5px/1.12 'Frank Ruhl Libre',serif;padding-inline:2px}
+.card .ce{display:none}
+.card .sw{display:flex;gap:3px;margin-top:auto;padding-inline:2px}
+.card .sw i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,255,255,.2)}
+#moodbtn{width:100%;padding:8px;margin-top:8px;border-radius:10px;border:1px solid var(--line);font-weight:600;font-size:14.5px}
+.seg{display:flex;padding:3px;gap:2px;border-radius:11px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.seg button{flex:1 1 0;padding:6px 4px;min-height:34px;border-radius:8px;font-size:14.5px;white-space:nowrap;transition:background .2s}
+.seg button:hover{background:rgba(255,255,255,.08)}.seg button.on{background:var(--accent);color:#1a1714;font-weight:600}
+.two{display:grid;grid-template-columns:112px 1fr;gap:8px;margin-top:8px}.two .chip{padding:4px 8px;border-radius:11px;white-space:nowrap}
+#layoutnote{margin:7px 0 0}[hidden]{display:none!important}
 #moodbtn:hover{border-color:var(--accent)}
 .timehead{display:flex;justify-content:space-between;align-items:baseline}
 #tval{font:500 28px/1 'Frank Ruhl Libre',serif;color:var(--accent);direction:ltr}
@@ -105,7 +111,7 @@ body.panel-closed #panel-toggle{display:grid}
 
 /* plan labels: ink on paper, as printed on a drawing */
 .rl{direction:rtl;pointer-events:auto;display:flex;flex-direction:column;align-items:center;padding:4px 6px;border-radius:8px;line-height:1.12;color:#241e17;transition:background .2s;text-shadow:0 0 2px #fbf7ef,0 0 3px #fbf7ef,0 0 4px #fbf7ef,0 0 6px #fbf7ef,0 0 9px #fbf7ef}
-.rl b{font:700 15px Assistant,sans-serif;white-space:nowrap}
+.rl b{font:700 15px Assistant,sans-serif;white-space:pre;text-align:center;line-height:1.02}
 .rl span{font-size:13px;font-weight:700;color:#7a4c18}
 .rl small{font-size:12px;font-weight:600;color:#453b30}
 button.rl:hover,button.rl:focus-visible{background:#fbf7ef;text-shadow:none;box-shadow:0 2px 12px rgba(60,45,25,.28)}
@@ -122,8 +128,8 @@ body[data-mode=plan] .timesec{opacity:.4;pointer-events:none}
 /* walk HUD */
 #roomchip,#mini,#joy,#walkhint,#tourbar,#caption{display:none}
 body[data-mode=walk] #roomchip{display:flex}
-#roomchip{white-space:nowrap;position:fixed;top:18px;left:50%;transform:translate(-50%,-8px);z-index:5;gap:10px;align-items:baseline;padding:10px 16px;opacity:0;transition:.35s}
-#roomchip.show{opacity:1;transform:translate(-50%,0)}
+#roomchip{white-space:nowrap;position:fixed;top:18px;inset-inline-start:18px;transform:translateY(-8px);z-index:5;gap:10px;align-items:baseline;padding:10px 16px;opacity:0;transition:.35s}
+#roomchip.show{opacity:1;transform:none}
 #roomchip b{font:500 20px 'Frank Ruhl Libre',serif}#roomchip span{color:var(--accent);font-weight:700}#roomchip small{color:var(--mute)}
 body[data-mode=walk] #mini,body[data-mode=tour] #mini{display:block}
 #mini{position:fixed;bottom:86px;inset-inline-start:18px;z-index:5;width:240px;height:131px;cursor:crosshair;padding:0}
@@ -137,8 +143,7 @@ body[data-mode=walk] #walkhint{display:block}
 #walkhint.show{opacity:1;transform:translate(-50%,0)}
 body[data-mode=walk] #brand .stats,body[data-mode=tour] #brand .stats,body[data-mode=walk] #brand .loc,body[data-mode=tour] #brand .loc{display:none}
 body[data-mode=walk] #brand h1,body[data-mode=tour] #brand h1{font-size:20px;margin:0}
-body[data-mode=walk] #brand,body[data-mode=tour] #brand{padding:11px 16px}
-#rooms small{opacity:.65}
+body[data-mode=tour] #brand{padding:11px 16px}body[data-mode=walk] #brand{display:none}
 #walkhint kbd{display:inline-block;min-width:28px;padding:2px 7px;margin:0 2px;border-radius:6px;background:rgba(255,255,255,.14);font:600 14px Assistant;direction:ltr}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7);z-index:4;display:none}
 body[data-mode=walk] #cross{display:block}
@@ -251,29 +256,25 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
   <section>
     <h3>סגנון עיצוב</h3>
     <div id="styles"></div>
-    <button id="moodbtn" style="margin-top:10px">לוח השראה והדמיות</button>
+    <button id="moodbtn">לוח השראה והדמיות</button>
+  </section>
+  <section>
+    <h3>סידור הדירה</h3>
+    <div class="seg" id="layout"><button data-l="a" class="on" aria-pressed="true">א · קלאסי</button><button data-l="b" aria-pressed="false">ב · חלופי</button></div>
+    <p class="note" id="layoutnote">סלון מול המרפסת, פינת אוכל בכנף המערבית מול החלונות הפינתיים.</p>
   </section>
   <section class="timesec">
     <div class="timehead"><h3>שעה ביום</h3><span id="tval">17:20</span></div>
     <input id="tslider" type="range" min="5" max="23" step="0.05" value="17.3" aria-label="שעה ביום">
-    <div class="row" id="tpre">
-      <button class="chip" data-h="6.3">זריחה</button><button class="chip" data-h="12.5">צהריים</button><button class="chip" data-h="19.4">שקיעה</button><button class="chip" data-h="21.8">לילה</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button class="chip" id="tplay" aria-pressed="false">▶ יום שלם בדקה</button>
-    </div>
-    <div class="row" id="season" style="margin-top:8px"><button class="chip on" data-s="summer">קיץ</button><button class="chip" data-s="winter">חורף</button></div>
+    <div class="seg" id="tpre"><button data-p="rise" aria-pressed="false">זריחה</button><button data-p="noon" aria-pressed="false">צהריים</button><button data-p="set" aria-pressed="false">שקיעה</button><button data-p="night" aria-pressed="false">לילה</button></div>
+    <div class="two"><div class="seg" id="season"><button class="on" data-s="summer" aria-pressed="true">קיץ</button><button data-s="winter" aria-pressed="false">חורף</button></div><button class="chip" id="tplay" aria-pressed="false">▶ יום שלם בדקה</button></div>
   </section>
   <section>
     <h3>מעבר לחדר</h3>
     <div class="row" id="rooms"></div>
   </section>
   <section>
-    <h3>תצוגה</h3>
     <div class="row"><button class="chip on" id="furn" aria-pressed="true">ריהוט</button></div>
-    <h3 style="margin-top:14px">סידור הדירה</h3>
-    <div class="row" id="layout"><button class="chip on" data-l="a" aria-pressed="true">א · קלאסי</button><button class="chip" data-l="b" aria-pressed="false">ב · חלופי</button></div>
-    <p class="note" id="layoutnote">סלון מול המרפסת, פינת אוכל בכנף המערבית מול החלונות הפינתיים.</p>
     <p class="note">הנוף ברקע הוא פנורמה בהדמיית AI של הסביבה האמיתית, מגובה הקומה: מערבה קו הרקיע של רמת גן ותל אביב, מזרחה קריית אונו וסביון, ודרומה תל השומר וכביש 4.</p>
   </section>
 </aside>
@@ -284,7 +285,7 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
   <div class="fbg"></div>
   <video playsinline muted preload="none" poster="assets/film/poster.jpg"></video>
   <div class="shade"></div>
-  <div class="ft"><small>PH3 · קומה 22 · עיצוב נואר יוקרתי</small><h2>סלון</h2><p></p></div>
+  <div class="ft"><small>PH3 · קומה 22 · עיצוב נואר יוקרתי · הדמיה להמחשה בלבד</small><h2>סלון</h2><p></p></div>
   <button class="fsnd" aria-pressed="false">צפייה חוזרת</button>
   <button class="fmute" aria-pressed="false">השתקה</button>
   <button class="fx" aria-label="סגירה">×</button>
@@ -309,7 +310,7 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
 <div id="caption" class="glass"><div class="cnum"></div><h2></h2><div class="meta"><span class="carea"></span><span class="cdim"></span></div><p></p></div>
 
 <div id="north" aria-label="כיוון הצפון"><svg viewBox="0 0 60 60" width="100%" height="100%"><g id="nrot" transform="rotate(45 30 30)"><path d="M30 13l7 27-7-5-7 5z" fill="currentColor"/><text x="30" y="11" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Assistant" fill="currentColor">צ</text></g></svg></div>
-<div id="plannote">המידות במטרים לפי תוכנית המכר. שטח כל חדר נמדד בין הקירות, ו־197.5 מ״ר כולל את הקירות. לחיצה על שם של חדר נכנסת אליו.</div>
+<div id="plannote">המידות במטרים לפי תוכנית המכר, ואורכי המרפסת נמדדו מהמודל. שטח כל חדר נמדד בין הקירות, ו־197.5 מ״ר כולל את הקירות. לחיצה על שם של חדר נכנסת אליו.</div>
 <div id="fade"></div>
 <div id="wipe"><img alt=""><div><b></b><small></small></div></div>
 

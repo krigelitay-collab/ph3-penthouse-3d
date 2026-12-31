@@ -16,7 +16,8 @@ import { buildFurniture } from './furniture.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { buildEnvironment, GROUND, TWIN } from './env.js';
 import { buildAbove } from './tower.js';
-import { bakeDaylight, lightWithDay, dayAt, dayU } from './daylight.js';
+import { layoutCharts, LM, VOL, FILE_W, FILE_H } from './lightmap.js';
+import { bakeDaylight, lightWithDay, dayAt, dayU, setCut } from './daylight.js';
 
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
@@ -25,7 +26,7 @@ const LOW = isTouch || qs.has('low');
 const EYE = 1.62;
 const FAST = qs.has('shot') || qs.has('rec');
 const REC = qs.has('rec');
-const ORBIT_POS = new THREE.Vector3(-13.5, 21, 25.5), ORBIT_TGT = new THREE.Vector3(8.2, -1.5, 5.2);
+const ORBIT_TGT = new THREE.Vector3(8.4, 0, 7.6), ORBIT_POS = new THREE.Vector3(4.2, 27.5, 23.4);
 const WIDE = matchMedia('(min-width: 901px)');
 
 // ---------------- renderer ----------------
@@ -79,6 +80,7 @@ const startStyle = Math.max(0, STYLES.findIndex(s => s.id === (qs.get('style') |
 
 const env = buildEnvironment(scene, sun);
 const shell = buildShell(mats, groups);
+shell.light = layoutCharts([groups.shell, groups.ceiling]);
 const furnGroups = { a: new THREE.Group(), b: new THREE.Group() };
 groups.furn.add(furnGroups.a, furnGroups.b);
 const furnSets = { a: buildFurniture(mats, furnGroups.a, 'a'), b: buildFurniture(mats, furnGroups.b, 'b') };
@@ -96,7 +98,23 @@ function placeLights() {
     p.distance = l.outdoor ? 7 : 6.5; });
   if (typeof applyTime === 'function' && S) applyTime();
 }
+// baked light of the current layout (tools/bake_light.mjs)
+const lightTex = {}, texLoad = new THREE.TextureLoader();
+async function loadLight(l) {
+  lightTex[l] ??= texLoad.loadAsync(`assets/light_${l}.webp`).then(t => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; return t; });
+  roomLight[l] ??= fetch(`assets/light_${l}.json`).then(r => r.json()).then(j => { if (j.hash !== shell.light.hash) console.warn('light map is older than the model, run tools/bake_light.mjs'); return j.rooms; }).catch(() => ({}));
+  const t = await lightTex[l].catch(() => null), r = await roomLight[l]; if (t && S.layout === l) { dayU.lmMap.value = t; eye.rooms = r; applyTime(); }
+}
+// The eye gets used to a room: a dim one opens it up, a bright one closes it a little. Rooms without a window have their lamps on by day.
+const roomLight = {}, eye = { rooms: null, gain: 1, on: 0, exp: 1, lamp: new THREE.Color(), dusk: 0, k: 1, still: true };
+function adapt(dt, inside) {
+  const r = inside && dayU.lmMap.value && eye.rooms && roomAt(camera.position.x, camera.position.z), a = r && eye.rooms[r.id]; let gain = 1, on = 0;
+  if (a) { on = a[0] < 0.03 ? 1 : 0; const l = c => c.r * 0.3 + c.g * 0.6 + c.b * 0.1, lp = Math.max(eye.dusk, on ? 0.75 : 0.08) * eye.k, A = l(dayU.skyE.value) * 1.32 * a[0] / (a[0] + 0.075) + l(dayU.sunW.value) * a[1] + l(eye.lamp) * lp * a[2]; gain = r.id === 'terrace' ? 1 - 0.36 * THREE.MathUtils.smoothstep(l(dayU.skyE.value), 0.6, 2.4) : THREE.MathUtils.clamp(Math.pow(1.75 / Math.max(A, 0.05), 0.5), 0.85, 1.75); }
+  const f = dt < 0 ? 1 : 1 - Math.exp(-dt * 2.4); eye.gain += (gain - eye.gain) * f; eye.on += (on - eye.on) * f;
+  renderer.toneMappingExposure = eye.exp * eye.gain; dayU.lampC.value.copy(eye.lamp).multiplyScalar(Math.max(eye.dusk, 0.08 + 0.67 * eye.on) * eye.k);
+}
 // recessed downlights (emissive discs) in every ceiling zone
+const spots = [];
 {
   const g = new THREE.CircleGeometry(0.045, 16); g.rotateX(Math.PI / 2);
   const pos = [];
@@ -105,6 +123,7 @@ function placeLights() {
     for (let x = x1 + 0.6; x < x2 - 0.3; x += 1.25) for (let z = z1 + 0.6; z < z2 - 0.3; z += 1.25) pos.push([x, z]);
   }
   for (let x = -0.3; x < 5.8; x += 1.3) for (let z = 9.0; z < 14.6; z += 1.4) pos.push([x, z]);
+  spots.push(...pos);
   const im = new THREE.InstancedMesh(g, mats.emit, pos.length); const m4 = new THREE.Matrix4();
   pos.forEach(([x, z], i) => { m4.makeTranslation(x, H - 0.065, z); im.setMatrixAt(i, m4); });
   groups.ceiling.add(im);
@@ -183,19 +202,32 @@ function applyTime() {
   hemi.intensity = (inn ? 0.62 + noir * 0.75 : 0.15) + (inn ? 0.72 + noir * 0.3 : 0.42) * up; hemi.color.set(inn ? (st.night > 0.5 ? '#ffe0b8' : '#fff1de') : st.night > 0.5 ? '#3a4a78' : '#cfe2ff'); hemi.groundColor.set(inn ? '#c9a57c' : '#8a7a66');
   scene.environmentIntensity = 0.12 + (inn ? 0.42 : 0.33) * up;
 
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, inn ? 1.08 : 0.9, nf) + st.golden * (S.scope === 'site' ? -0.06 : 0.08) + (inn ? noir * 0.12 : 0);
+  eye.exp = THREE.MathUtils.lerp(1.0, inn ? 1.08 : 0.9, nf) + st.golden * (S.scope === 'site' ? -0.06 : 0.08) + (inn ? noir * 0.12 : 0);
   // lamps stay on low while you are inside by day, as in a styled show flat
   setNight(mats, dusk, inn ? 1 : 0);
   for (const k of ['glass', 'glassRail', 'glassShower']) mats[k].envMapIntensity = (inn ? 0.4 : 0.9) * (1 - nf) * (0.3 + 0.7 * up) + 0.03;   // panes mirror the sky, which is dark at night
+  dayU.cutCol.value.set('#6b5f53').multiplyScalar(0.12 + 0.88 * st.day);
+  if (dayU.lmMap.value) {
+    dayU.lmK.value = inn && !qs.has('nolm') ? 1 : 0; const sk = (0.05 + 2.75 * up) * (1 + noir * 0.35), hs = Math.hypot(d.x, d.z) || 1, sunK = 3.4 * up * 2.2;
+    dayU.skyE.value.set('#ffffff').lerp(new THREE.Color('#ffd9b0'), st.golden * 0.5).lerp(new THREE.Color('#8fa4d8'), nf).multiplyScalar(sk);
+    dayU.sunW.value.copy(warm).multiplyScalar(sunK * Math.max(0, (d.x * -0.766 + d.z * -0.643) / hs) * Math.cos(d.y)); dayU.sunE.value.copy(warm).multiplyScalar(sunK * Math.max(0, (d.x * 0.602 + d.z * 0.799) / hs) * Math.cos(d.y));
+    eye.lamp.set(STYLES[S.style].light).lerp(new THREE.Color('#ffffff'), 0.35); eye.dusk = dusk; eye.k = 3.1 + noir * 1.6;
+  }
+  adapt(-1, S.mode === 'walk' || S.mode === 'tour');
   dayU.dayK.value = inn ? (1 - nf) * 0.95 : 0;
   pls.forEach(p => p.intensity = p.visible ? dusk * (p.userData.outdoor ? 4.5 : p.userData.small ? 2.6 : 5) * (inn ? 1.25 + noir * 0.55 : 1) + (inn && !p.userData.outdoor ? (1 - dusk) * p.userData.dark * (p.userData.small ? 3 : 2.8) : 0) : 0);
+  if (dayU.lmK.value) pls.forEach(p => { p.intensity = 0; });
   scene.fog = scene.fog || new THREE.FogExp2('#c9d6df', 0.00011);
   scene.fog.color.set(nf > 0.5 ? '#1a2133' : '#c9d6df').lerp(new THREE.Color('#dcb489'), nf > 0.5 ? 0 : THREE.MathUtils.smoothstep(st.golden, 0.05, 0.8)).lerp(new THREE.Color('#776e84'), st.twi * 0.7).lerp(new THREE.Color('#0d1220'), nf * 0.6);
   scene.fog.density = 0.00009 + st.golden * 0.00005;
   $('#tval').textContent = fmtHour(S.hour);
   $('#tslider').value = S.hour;
   document.body.dataset.night = nf > 0.55 ? '1' : '0';
+  const ap = activePreset(); document.querySelectorAll('#tpre button').forEach(b => { const on = b.dataset.p === ap; if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } });
 }
+// sunrise and sunset follow the real height of the sun in each season
+const presetHour = p => p === 'rise' ? env.hourAt(5, false, S.season) : p === 'set' ? env.hourAt(3.2, true, S.season) : p === 'noon' ? 12.5 : 21.8;
+const activePreset = () => ['rise', 'noon', 'set', 'night'].find(p => Math.abs(presetHour(p) - S.hour) < 0.06);
 const fmtHour = h => { const hh = Math.floor(h), mm = Math.round((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm === 60 ? 0 : mm).padStart(2, '0')}`; };
 
 // ---------------- styles UI ----------------
@@ -232,25 +264,35 @@ function renderMood() {
 
 // ---------------- labels (plan view) ----------------
 const labels = [];
+const NAMES_B = { living: 'סלון ופינת אוכל', dining: 'פינת מוזיקה וקריאה', bed1: 'חדר עבודה', bed2: 'חדר אירוח', mamad: 'ממ״ד / חדר משפחה' };
+const nameOf = r => (S.layout === 'b' && NAMES_B[r.id]) || r.name;
+const SAY_B = { dining: 'פינה מזוגגת לפסנתר כנף ולכורסת קריאה', living: 'סלון שפונה למערב ושולחן לעשרה סועדים לאורך החלונות', bed1: 'חדר עבודה עם ספה, 2.86 × 3.00', bed2: 'חדר אירוח עם מיטה זוגית, 3.15 × 3.75', bed3: 'חדר שינה עם מיטה זוגית, 3.10 × 2.88', mamad: 'ממ״ד שמשמש כחדר משפחה, 3.30 × 2.70' };
 // OrbitControls captures the pointer on pointerdown, which would retarget the click away from an HTML tag: keep it from seeing the press
 const clickable = (el, fn) => { el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { e.stopPropagation(); fn(); }); };
+const TWO = { powder: 'שירותי\nאורחים', service: 'חדר\nשירות' };
+const SHORT_B = { living: 'סלון ואוכל', dining: 'מוזיקה', bed1: 'עבודה', bed2: 'אירוח' };
 const SHORT = { mamad: 'ממ״ד', powder: 'שירותים', bath: 'רחצה', service: 'שירות', entry: 'כניסה', shower: 'מקלחת', core: 'ליבה ושכנים', bed1: 'חדר 1', bed2: 'חדר 2', bed3: 'חדר 3', master: 'הורים', laundry: 'מרפסת שירות' };
 // Hebrew text with measurements inside: keep each measurement left-to-right within the right-to-left line
 const bidi = t => t.replace(/[\d.]+(\s*×\s*[\d.]+)?/g, m => `<bdi dir="ltr">${m}</bdi>`);
 for (const r of rooms) {
   const shared = r.id === 'core' || r.id === 'lobby';   // not part of the flat: a caption, not a button
   const el = document.createElement(shared ? 'div' : 'button'); el.className = shared ? 'rl info' : 'rl'; if (!shared) el.setAttribute('aria-label', `כניסה אל ${r.name}`);
-  el.innerHTML = `<b data-full="${r.name}" data-short="${SHORT[r.id] || r.name}">${WIDE.matches ? r.name : SHORT[r.id] || r.name}</b>${r.area ? `<span>${r.area} מ״ר</span>` : ''}${r.dims && (r.area == null || r.area >= 6) ? `<small>${bidi(r.dims)}</small>` : ''}`;
+  el.innerHTML = `<b data-full="${TWO[r.id] || r.name}" data-short="${SHORT[r.id] || r.name}">${WIDE.matches ? TWO[r.id] || r.name : SHORT[r.id] || r.name}</b>${r.area ? `<span>${r.area} מ״ר</span>` : ''}${r.dims && r.id !== 'dining' && (r.area == null || r.area >= 6) ? r.dims.split(r.id === 'master' ? ' · ' : '\n').map(t => `<small>${bidi(t)}</small>`).join('') : ''}`;
   if (r.area && r.area < 6) el.classList.add('sm');
   if (!shared) clickable(el, () => enterWalk(r.label[0], r.label[1]));
   const o = new CSS2DObject(el); o.position.set(r.label[0], 0.3, r.label[1]); o.visible = false; scene.add(o); labels.push(o);
 }
 
 // composed viewpoints inside a larger room
-const SPOTS = { loggia: { name: 'מרפסת מקורה', room: 'terrace', x: -0.45, z: 9.15, yaw: -2.42, pitch: -0.1 }, closets: { name: 'מעבר ארונות', room: 'master', x: 18.55, z: 2.25, yaw: 1.75, pitch: -0.12 } };
+const SPOTS = { table: { name: 'פינת אוכל', room: 'living', x: 3.05, z: 4.75, yaw: 0.98, pitch: -0.12, only: 'b' },  loggia: { name: 'מרפסת מקורה', room: 'terrace', x: -0.45, z: 9.15, yaw: -2.42, pitch: -0.1 }, closets: { name: 'מעבר ארונות', room: 'master', x: 21.2, z: 2.35, yaw: 1.6, pitch: -0.1 } };
 const spotAt = (x, z) => x > terraceRoof[0] + 0.6 && x < terraceRoof[2] && z > terraceRoof[1] && z < terraceRoof[3] ? SPOTS.loggia : x > 15.88 && x < 18.5 && z > 1.7 && z < 3.25 ? SPOTS.closets : null;
 // ---------------- room list (panel) ----------------
-$('#rooms').innerHTML = rooms.filter(r => !['lobby', 'core', 'laundry', 'corridor'].includes(r.id)).map(r => `<button class="chip" data-r="${r.id}">${r.name}</button>` + Object.entries(SPOTS).filter(([, v]) => v.room === r.id).map(([k, v]) => `<button class="chip" data-r="${r.id}" data-v="${k}">${v.name}</button>`).join('')).join('');
+function renameRooms() {
+  labels.forEach((o, i) => { const r = rooms[i], b = o.element.querySelector('b'), sh = (S.layout === 'b' && SHORT_B[r.id]) || SHORT[r.id] || nameOf(r); const full = TWO[r.id] || nameOf(r); b.dataset.full = full; b.dataset.short = sh; b.textContent = WIDE.matches ? full : sh; });
+  document.querySelectorAll('#rooms button').forEach(b => { const v = b.dataset.v && SPOTS[b.dataset.v]; if (v) b.hidden = !!v.only && v.only !== S.layout; else b.textContent = nameOf(rooms.find(r => r.id === b.dataset.r)); }); lastRoom = null;
+  if (S.mode === 'tour') tourCard();
+}
+$('#rooms').innerHTML = rooms.filter(r => !['lobby', 'core', 'laundry', 'corridor'].includes(r.id)).map(r => `<button class="chip" data-r="${r.id}">${r.name}</button>` + Object.entries(SPOTS).filter(([, v]) => v.room === r.id).map(([k, v]) => `<button class="chip" data-r="${r.id}" data-v="${k}"${v.only && v.only !== 'a' ? ' hidden' : ''}>${v.name}</button>`).join('')).join('');
 $('#rooms').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const r = rooms.find(r => r.id === b.dataset.r); if (b.dataset.v) { const v = SPOTS[b.dataset.v]; enterWalk(v.x, v.z, v.yaw, v.pitch); } else enterWalk(r.label[0], r.label[1]); });
 
 // ---------------- modes ----------------
@@ -258,9 +300,11 @@ const look = { yaw: 0, pitch: 0 };
 const player = new THREE.Vector3(10.05, 0, 5.8);
 const vel = new THREE.Vector3();
 const keys = {};
+// from outside the 3D neighbourhood stands in for the photo's blurry foreground; from inside the photo is all you see
+function showCity(v) { env.city.visible = env.streets.visible = v; env.low.value = v ? 1 : 0; }
 function setMode(m) {
   if (S.mode === 'tour' && m !== 'tour') stopTour();
-  stopInertia(); S.flat = null;
+  stopInertia(); S.flat = null; const was = S.mode;
   if (S.mode === 'plan' && camera.fov < 49) {   // back to a normal lens at the same picture size
     camera.position.y = controls.target.y + (camera.position.y - controls.target.y) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(25)); camera.fov = 50; camera.updateProjectionMatrix();
   }
@@ -272,8 +316,9 @@ function setMode(m) {
   if (!inside) { groups.ceiling.visible = false; groups.roof.visible = false; }
   labels.forEach(l => l.visible = m === 'plan');
   // the plan is drawn on plain paper; the 3D neighbourhood replaces the photo's blurry foreground from outside only
-  env.towers.visible = env.site.visible = env.backdrop.visible = env.plane.visible = m !== 'plan'; paper.visible = hatch.visible = m === 'plan'; hatch.visible = !inside; caps.visible = m === 'orbit' || m === 'plan';
-  env.city.visible = m === 'towers' || m === 'orbit'; env.low.value = env.city.visible ? 1 : 0;
+  env.towers.visible = env.site.visible = env.backdrop.visible = env.plane.visible = m !== 'plan'; paper.visible = hatch.visible = m === 'plan'; hatch.visible = !inside; caps.visible = m === 'plan';
+  setCut(m === 'orbit', mats, [groups.shell, groups.furn], gtao);
+  showCity(m === 'towers' || m === 'orbit' || (inside && was !== 'plan' && !(was === 'walk' || was === 'tour')));
   shadowScope(m === 'towers' ? 'site' : 'flat'); S.indoor = inside; applyTime();
   floorPick.visible = m === 'towers'; if (m !== 'towers') labelRenderer.domElement.style.cursor = '';
   controls.enabled = m === 'orbit' || m === 'plan' || m === 'towers';
@@ -308,15 +353,26 @@ function freeSpot(x, z) {
   return [x, z];
 }
 // enter a point of the flat: dive from above when outside, fade when already inside
-function goInside(x, z, yaw, pitch, done) {
+function goInside(x, z, yaw, pitch, done, cut = false) {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
   const p1 = new THREE.Vector3(x, EYE, z), tgt = p1.clone().add(new THREE.Vector3(0, 0, -1).applyQuaternion(q));
+  if (cut) { S.flying = null; camera.position.copy(p1); camera.quaternion.copy(q); camera.fov = lensFor(areaOf(roomAt(x, z))); camera.updateProjectionMatrix(); done && done(); return; }
   if (isInside()) { fadeMove(() => { camera.position.copy(p1); camera.quaternion.copy(q); done && done(); }); return; }
   const top = Math.max(camera.position.y, H + 6);
   flyTo(p1, tgt, 2.0, done, new THREE.Vector3(x, top, z));
 }
+// Lens shift, as on an architect's camera: a small tilt moves the picture instead of leaning the walls, and outside the
+// panel the subject sits in the middle of the free part of the screen. The true camera is put back after the frame.
+const _trueQ = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'); let _shift = 0;
+function shiftLens(inside) {
+  _trueQ.copy(camera.quaternion); let sy = 0;
+  if (inside && !REC && camera.position.y < H) { _e.setFromQuaternion(camera.quaternion, 'YXZ'); const k = THREE.MathUtils.clamp(_e.x, -0.3, 0.3); sy = Math.tan(k); _e.x -= k; _e.z = 0; camera.quaternion.setFromEuler(_e); }
+  const want = !REC && WIDE.matches && (S.mode === 'orbit' || S.mode === 'towers') && !document.body.classList.contains('panel-closed') ? 318 / innerWidth : 0;
+  _shift = FAST ? want : _shift + (want - _shift) * 0.08; if (Math.abs(_shift - want) < 1e-4) _shift = want;
+  camera.updateProjectionMatrix(); const P = camera.projectionMatrix.elements; P[8] -= _shift; P[9] += sy * P[5]; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
 // natural lens; a portrait phone needs a taller field of view to see as much of the room
-const lensFor = a => innerWidth < innerHeight ? 78 : a < 7.5 ? 72 : a < 14 ? 66 : 60;
+const lensFor = a => innerWidth < innerHeight ? 76 : a < 7.5 ? 66 : a < 14 ? 60 : 55;
 function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 function toOrbit() {
   const wasIn = isInside();
@@ -366,7 +422,7 @@ function enterFloor() { if (S.mode === 'towers' && !S.flying) toOrbit(); }
 // plan backdrop and the hatch that marks everything on floor 22 that is not part of the flat
 const paper = new THREE.Mesh(new THREE.CircleGeometry(160, 48).rotateX(-Math.PI / 2).translate(8, -0.6, 6), new THREE.MeshStandardMaterial({ color: '#cfc7b9', roughness: 1 })); paper.receiveShadow = true; paper.visible = false; scene.add(paper);
 const hatch = new THREE.Group(); scene.add(hatch);
-{ const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#cbc5ba'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(92,84,74,.42)'; g.lineWidth = 3; for (let i = -128; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke(); }
+{ const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#b9b2a6'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(92,84,74,.3)'; g.lineWidth = 3; for (let i = -128; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const hm = new THREE.MeshStandardMaterial({ map: t, roughness: 1 });
   for (const [x1, z1, x2, z2] of [[6.1, 8.45, 14.6, 15.1], [14.6, 11.65, 22.25, 15.1]]) { const p = new THREE.PlaneGeometry(x2 - x1, z2 - z1); p.rotateX(-Math.PI / 2); p.translate((x1 + x2) / 2, 1.115, (z1 + z2) / 2); const a = p.attributes; for (let i = 0; i < 4; i++) a.uv.setXY(i, a.position.getX(i) / 1.6, a.position.getZ(i) / 1.6); const o = new THREE.Mesh(p, hm); o.receiveShadow = true; hatch.add(o); } }
 // open plan view: every cut wall gets a dark cap, as on an architect's section; the neighbouring roof is gravel
@@ -385,6 +441,7 @@ const dimLines = new THREE.Group(); scene.add(dimLines);
   chain('x', -1.35, [[3.2, 9.51, '6.31'], [9.63, 12.49, '2.86'], [12.61, 15.76, '3.15'], [15.88, 18.82, '2.94'], [18.94, 22.09, '3.15']]);
   chain('z', 22.95, [[-0.5, 3.25, '3.75'], [3.37, 6.25, '2.88'], [6.54, 9.24, '2.70']]);
   chain('z', -0.85, [[1.64, 8.13, '6.49']]); chain('x', 8.85, [[0, 7.98, '7.98']]);
+  chain('x', 15.65, [[-5.46, 5.99, '11.45']]); chain('z', -6.15, [[6.9, 14.9, '8.00']]);   // the terrace, measured on the model
   dimLines.add(new THREE.Mesh(mergeGeometries(bars), new THREE.MeshBasicMaterial({ color: '#4a4238', fog: false, toneMapped: false }))); dimLines.visible = false; }
 // a narrow portrait screen turns the plan a quarter: the flat's long side runs down the phone
 const planTurned = () => !WIDE.matches && innerHeight > innerWidth;
@@ -426,60 +483,19 @@ function declutterLabels() {
   }
 }
 // ---------------- camera director ----------------
-// For every room: search standing spots and headings and keep the view that sees most of the room,
-// with no wall, wardrobe or door filling the near foreground. Used for plan-label clicks and the tour.
-const AUTO_VIEW = ['dining', 'bed1', 'bed2', 'master', 'bed3', 'mamad', 'service', 'closets'];
-// rooms too small to stand in: look in from the doorway
-const FIXED_VIEW = {   // door leaves hinge on the low-x jamb and swing into the room: stand on the other side of the doorway
-  living: { x: 7.6, z: 6.9, yaw: 1.42 },
-  powder: { x: 14.1, z: 4.84, yaw: 3.26, pitch: -0.36 },
-  service: { x: 16.25, z: 9.05, yaw: 0.86, pitch: -0.42 },
-  master: { x: 19.55, z: 2.75, yaw: -0.5, pitch: -0.12 },
-  bath: { x: 16.12, z: 6.95, yaw: 0.02 },
-  shower: { x: 17.5, z: 1.32, yaw: 0.2 },
+// One composed view per room and layout: [x, z, yaw, pitch], standing where a photographer would (by the door, facing the
+// window). Used for the plan labels, the room list and the tour.
+const VIEWS = {
+  living: [7.6, 6.9, 1.42, -0.06], dining: [5.32, 3.88, 1.18, -0.1], kitchen: [8.9, 3.3, 1.02, -0.08], entry: [11.6, 5.5, 1.25, -0.08],
+  bed1: [12, 2.86, 0.55, -0.14], bed2: [15.2, 2.88, 0.52, -0.14], bed3: [19.42, 3.8, -1.95, -0.16], mamad: [18.4, 6.95, -2.0, -0.16], master: [19.22, 2.4, -0.58, -0.14], closets: [21.2, 2.35, 1.6, -0.1],
+  shower: [17.45, 1.3, 0.22, -0.16], bath: [16.08, 7.1, 0.05, -0.12], powder: [13.95, 4.62, 3.35, -0.5], service: [16.25, 9.02, 0.8, -0.34],
 };
-const FIXED_VIEW_B = { bed2: { x: 14.95, z: 2.2, yaw: 0.66, pitch: -0.24 } };
+const VIEWS_B = { living: [7.72, 4.5, 1.95, -0.08], dining: [5.5, 3.9, 1.2, -0.1], bed2: [15.2, 2.88, 0.6, -0.14], bed3: [19.86, 5.9, -0.72, -0.14], mamad: [18.3, 6.92, -2.2, -0.14] };
 const roomViews = {};
-function bestView(room, onlyRect = null) {
-  const R = onlyRect ? [onlyRect] : room.rects;
-  const inRoom = (px, pz) => room.rects.some(q => px >= q[0] && px <= q[2] && pz >= q[1] && pz <= q[3]);
-  let bx1 = 1e9, bz1 = 1e9, bx2 = -1e9, bz2 = -1e9; for (const q of room.rects) { bx1 = Math.min(bx1, q[0]); bz1 = Math.min(bz1, q[1]); bx2 = Math.max(bx2, q[2]); bz2 = Math.max(bz2, q[3]); }
-  const nearBox = c => c[2] > bx1 - 1 && c[0] < bx2 + 1 && c[3] > bz1 - 1 && c[1] < bz2 + 1;
-  const cols = colliders.filter(nearBox), walls = shell.colliders.filter(nearBox);
-  const inCol = (px, pz, m) => cols.some(c => px > c[0] - m && px < c[2] + m && pz > c[1] - m && pz < c[3] + m);
-  const inWall = (px, pz) => walls.some(c => px > c[0] && px < c[2] && pz > c[1] && pz < c[3]);
-  const doorC = shell.doors.map(d => d.center);
-  // swept area of every door leaf (it opens inwards when you are inside)
-  const leaves = shell.doors.map(d => { const [cx, cz] = d.center, w = (d.w || 0.9) + 0.2; return [cx - w, cz - w, cx + w, cz + w]; });
-  const inLeaf = (px, pz) => leaves.some(c => px > c[0] && px < c[2] && pz > c[1] && pz < c[3]);
-  const area = room.rects.reduce((s, q) => s + (q[2] - q[0]) * (q[3] - q[1]), 0);
-  const step = Math.max(0.22, Math.sqrt(area) / 14), fov = THREE.MathUtils.degToRad(area < 14 ? 70 : 64), cap = Math.min(8, Math.sqrt(area) * 1.6);
-  let best = null;
-  for (const q of R) for (let x = q[0] + 0.28; x <= q[2] - 0.28; x += step) for (let z = q[1] + 0.28; z <= q[3] - 0.28; z += step) {
-    if (inCol(x, z, 0.32) || doorC.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < 1.15)) continue;   // not behind an open door leaf
-    for (let k = 0; k < 16; k++) {
-      const yaw = k / 16 * Math.PI * 2; let sum = 0, near = 0, seen = 0, ext = 0, minR = 99;
-      for (let j = 0; j < 7; j++) {
-        const a = yaw + (j / 6 - 0.5) * fov, fx = -Math.sin(a), fz = -Math.cos(a);
-        let d = 0, dc = -1;
-        while (d < cap) { const px = x + fx * (d + 0.15), pz = z + fz * (d + 0.15); if (!inRoom(px, pz) || inWall(px, pz)) break; if (dc < 0 && (inCol(px, pz, 0) || inLeaf(px, pz))) dc = d; d += 0.15; }
-        sum += dc >= 0 ? 0.45 * dc + 0.55 * d : d; minR = Math.min(minR, d);
-        if (dc >= 0 && dc < 1.2) near++; else if (dc >= 1.2 && dc < 4) seen++;
-        if (!roomAt(x + fx * (d + 0.6), z + fz * (d + 0.6))) ext++;          // an outside wall: that's where the windows are
-      }
-      const score = sum / 7 + seen * 0.12 + ext * 0.1 - near * 0.8 - (minR < 0.8 ? 1.5 : 0);
-      if (!best || score > best.s) best = { s: score, x, z, yaw };
-    }
-  }
-  return best;
-}
 function applyViews() {
-  for (const id of AUTO_VIEW) { const r = rooms.find(r => r.id === id); if (!r) continue;
-    // master: frame the bedroom part, not the long closet walk
-    const v = bestView(r, id === 'master' ? r.rects[1] : null); if (v) roomViews[id] = v; }
-  Object.assign(roomViews, FIXED_VIEW, S.layout === 'b' ? FIXED_VIEW_B : null);
-  for (const s of tour) { const v = roomViews[s.room]; if (!v || s.room === 'dining') continue;
-    s.p = [v.x, v.z]; s.t = [v.x - Math.sin(v.yaw) * 3, v.z - Math.cos(v.yaw) * 3]; s.y = v.pitch ? EYE + 3 * Math.tan(v.pitch) : areaOf(rooms.find(r => r.id === s.room)) < 14 ? 1.02 : 1.3; }
+  for (const [id, [x, z, yaw, pitch]] of Object.entries(S.layout === 'b' ? { ...VIEWS, ...VIEWS_B } : VIEWS)) roomViews[id] = { x, z, yaw, pitch };
+  for (const s of tour) { const v = roomViews[s.view || s.room]; if (!v) continue;
+    s.p = [v.x, v.z]; s.t = [v.x - Math.sin(v.yaw) * 3, v.z - Math.cos(v.yaw) * 3]; s.y = EYE + 3 * Math.tan(v.pitch); }
 }
 // the direction with the longest clear line of sight from (x, z): no facing a wardrobe at 30 cm
 function openYaw(x, z) {
@@ -509,10 +525,11 @@ function enterWalk(x = 10.05, z = 5.6, yaw = null, tilt = null) {
     else if (st) { [x, z] = st.p; yaw = Math.atan2(-(st.t[0] - x), -(st.t[1] - z)); } else yaw = openYaw(x, z);
   }
   const pr = roomAt(x, z), pv = pr && roomViews[pr.id], pitch = tilt !== null ? tilt : pv && pv.pitch && pv.x === x && pv.z === z ? pv.pitch : pitchFor(pr);
-  goInside(x, z, yaw, pitch, () => { if (S.hinted) return; S.hinted = true; $('#walkhint').classList.add('show'); setTimeout(() => $('#walkhint').classList.remove('show'), 6000); });
-  setMode('walk');
-  player.set(x, 0, z); vel.set(0, 0, 0);
-  look.yaw = yaw; look.pitch = pitch;
+  const hint = () => { if (S.hinted) return; S.hinted = true; $('#walkhint').classList.add('show'); setTimeout(() => $('#walkhint').classList.remove('show'), 6000); };
+  const place = () => { player.set(x, 0, z); vel.set(0, 0, 0); look.yaw = yaw; look.pitch = pitch; };
+  if (S.mode === 'plan') { fadeMove(() => { setMode('walk'); place(); goInside(x, z, yaw, pitch, hint, true); }); return; }   // from the drawing straight into the room
+  goInside(x, z, yaw, pitch, hint);
+  setMode('walk'); place();
 }
 
 // pointer lock + drag look
@@ -626,6 +643,7 @@ function astar(ax, az, bx, bz) {
 }
 const T = { i: 0, phase: 'move', t: 0, curve: null, len: 1, paused: false };
 function startTour() {
+  if (S.mode === 'plan' && !FAST) { fadeMove(() => { setMode('orbit'); camera.position.set(tour[0].p[0], EYE, tour[0].p[1]); S.mode = 'walk'; camera.fov = 60; camera.updateProjectionMatrix(); startTour(); }); return; }
   setMode('tour'); T.i = 0; T.phase = 'fly'; setPaused(false); $('#tourbar').classList.add('show');
   const s = tour[0];
   player.set(s.p[0], 0, s.p[1]);
@@ -642,20 +660,20 @@ function stopTour() { $('#tourbar').classList.remove('show'); $('#caption').clas
 function tourCard() {
   const s = tour[T.i], r = rooms.find(r => r.id === s.room), c = $('#caption');
   c.querySelector('.cnum').textContent = `${String(T.i + 1).padStart(2, '0')} / ${tour.length}`;
-  c.querySelector('h2').textContent = s.name || r.name;
+  c.querySelector('h2').textContent = s.name || nameOf(r);
   c.querySelector('.carea').textContent = r.area && !s.name ? `${r.area} מ״ר` : '';
-  c.querySelector('.cdim').innerHTML = s.name ? '' : bidi(r.dims || '');
-  c.querySelector('p').textContent = s.say;
+  c.querySelector('.cdim').innerHTML = s.name || r.id === 'dining' ? '' : bidi(r.dims || '');
+  c.querySelector('p').textContent = (S.layout === 'b' && SAY_B[s.room]) || s.say;
   c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
   renderTourDots();
 }
-function arrive() { T.phase = 'dwell'; T.t = 0; }
-const setPaused = v => { T.paused = v; $('#tpause').textContent = v ? 'המשך' : 'עצירה'; };
+function arrive() { T.phase = 'dwell'; T.t = 0; T.go = false; }
+const setPaused = v => { T.paused = v; T.go = false; $('#tpause').textContent = v ? 'המשך' : 'עצירה'; };
 const tourAim = s => new THREE.Vector3(s.t[0], (s.y ?? 1.35) - (tallScreen() ? 0.5 : 0), s.t[1]);
 function tourCut() { T.phase = 'cut'; fadeMove(() => { const s = tour[T.i]; camera.position.set(s.p[0], EYE, s.p[1]); camera.quaternion.copy(lookQuat(camera.position, tourAim(s))); arrive(); }); }
 function tourStep(d = 1) {
   const moving = T.phase !== 'dwell';
-  T.i = (T.i + d + tour.length) % tour.length; setPaused(false);
+  T.i = (T.i + d + tour.length) % tour.length; T.go = true;   // a paused tour still walks to the next stop, and waits there
   const to = tour[T.i];
   tourCard();
   if (moving) { S.flying = null; tourCut(); return; }          // a second press while on the way jumps straight there
@@ -670,7 +688,7 @@ function renderTourDots() { $('#tdots').innerHTML = tour.map((s, i) => `<i class
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 function lookQuat(from, to) { _m4.lookAt(from, to, new THREE.Vector3(0, 1, 0)); return new THREE.Quaternion().setFromRotationMatrix(_m4); }
 function updateTour(dt) {
-  if (T.paused || T.phase === 'fly' || T.phase === 'cut') return;
+  if ((T.paused && !T.go) || T.phase === 'fly' || T.phase === 'cut') return;
   if (T.phase === 'dwell') {
     T.t += dt;
     // slow cinematic drift while dwelling
@@ -762,9 +780,11 @@ const FILM = [
 $('#modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ({ orbit: toOrbit, plan: toPlan, walk: () => enterWalk(), tour: startTour, towers: toTowers })[b.dataset.m](); });
 $('#styles').addEventListener('click', e => { const b = e.target.closest('.card'); if (b && +b.dataset.i !== S.style) setStyle(+b.dataset.i); });
 $('#tslider').addEventListener('input', e => { S.hour = +e.target.value; S.timelapse = false; $('#tplay').classList.remove('on'); applyTime(); });
-$('#tpre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; animateHour(+b.dataset.h); });
+$('#tpre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; animateHour(presetHour(b.dataset.p)); });
 $('#tplay').addEventListener('click', () => { S.timelapse = !S.timelapse; $('#tplay').classList.toggle('on', S.timelapse); $('#tplay').setAttribute('aria-pressed', S.timelapse); });
-$('#season').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.season = b.dataset.s; document.querySelectorAll('#season button').forEach(x => x.classList.toggle('on', x === b)); applyTime(); });
+$('#season').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.s === S.season) return;
+  const p = activePreset(); S.season = b.dataset.s;   // "sunset" stays sunset when the season changes, at its own hour
+  document.querySelectorAll('#season button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); applyTime(); if (p) animateHour(presetHour(p)); });
 $('#moodbtn').addEventListener('click', () => $('#mood').classList.add('show'));
 $('#mood .x').addEventListener('click', () => $('#mood').classList.remove('show'));
 $('#mood').addEventListener('click', e => { if (e.target.id === 'mood') $('#mood').classList.remove('show'); });
@@ -777,13 +797,13 @@ function setLayout(l) {
     colliders = [...shell.colliders, ...furn.colliders]; buildGrid(); applyViews();
     for (const [k, g] of Object.entries(furn.variants)) g.visible = k === STYLES[S.style].lamp;
     for (const set of Object.values(furnSets)) if (set !== furn) for (const g of Object.values(set.variants)) g.visible = false;
-    placeLights(); reshadow();
+    placeLights(); reshadow(); loadLight(l);
     if (S.mode === 'walk') { const [fx, fz] = freeSpot(player.x, player.z); player.set(fx, 0, fz); }
   };
   S.layout = l;   // the room views depend on it
   isInside() ? fadeMove(apply) : apply();
   document.querySelectorAll('#layout button').forEach(b => { b.classList.toggle('on', b.dataset.l === l); b.setAttribute('aria-pressed', b.dataset.l === l); });
-  $('#layoutnote').textContent = LAYOUT_NOTE[l];
+  $('#layoutnote').textContent = LAYOUT_NOTE[l]; renameRooms();
 }
 $('#layout').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLayout(b.dataset.l); });
 $('#tnext').addEventListener('click', () => tourStep(1)); $('#tprev').addEventListener('click', () => tourStep(-1));
@@ -838,7 +858,7 @@ function frame() {
     if (!REC && S.mode !== 'plan' && Math.abs(camera.fov - ft) > 0.05) { camera.fov += (ft - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   if (S.mode === 'plan' && !S.flying && performance.now() - lblT > 250) { lblT = performance.now(); declutterLabels(); }
   if (floorPick.visible) { const k = 0.5 + 0.5 * Math.sin(performance.now() / 520); floorPick.userData.band.material.opacity = (floorPick.userData.hover ? 0.72 : 0.42) + 0.18 * k; }
-  { const show = (inside && camera.position.y < H - 0.05) || S.mode === 'towers'; if (groups.ceiling.visible !== show) { groups.ceiling.visible = show; groups.roof.visible = show; reshadow(); } }
+  { const show = (inside && camera.position.y < H - 0.05) || S.mode === 'towers'; if (groups.ceiling.visible !== show) { groups.ceiling.visible = show; groups.roof.visible = show; reshadow(); if (inside) showCity(false); } }
   for (const d of shell.doors) {
     // a door stays shut while you are in the room it closes, and opens as you walk up to it
     if (inside) { const here = roomAt(camera.position.x, camera.position.z), rad = here && here === d.priv ? 0.4 : 2.1; d.target = d.type !== 'entry' && Math.hypot(camera.position.x - d.center[0], camera.position.z - d.center[1]) < rad ? 1 : 0; }
@@ -850,12 +870,14 @@ function frame() {
   // HUD room chip
   if (inside) {
     const r = roomAt(camera.position.x, camera.position.z);
-    if (r !== lastRoom) { lastRoom = r; const c = $('#roomchip'); if (r) { c.innerHTML = `<b>${r.name}</b>${r.area ? `<span>${r.area} מ״ר</span>` : ''}${r.dims ? `<small>${bidi(r.dims)}</small>` : ''}`; c.classList.add('show'); } else c.classList.remove('show'); }
+    if (r !== lastRoom) { lastRoom = r; const c = $('#roomchip'); if (r) { c.innerHTML = `<b>${nameOf(r)}</b>${r.area ? `<span>${r.area} מ״ר</span>` : ''}${r.dims && r.id !== 'dining' ? `<small>${bidi(r.dims)}</small>` : ''}`; c.classList.add('show'); } else c.classList.remove('show'); }
     drawMini();
   }
-  env.update(dt, elapsed);
+  env.update(dt, elapsed); adapt(dt, inside);
+  shiftLens(inside); camera.updateMatrixWorld();
   composer.render(dt);
   labelRenderer.render(scene, camera);
+  camera.quaternion.copy(_trueQ);
   requestAnimationFrame(frame);
 }
 
@@ -869,6 +891,7 @@ function frame() {
     await preload(need, () => { loaded++; bar.style.width = (loaded / need.length * 100) + '%'; loadTxt.textContent = `טוען חומרים ${loaded}/${need.length}`; });
     await setStyle(startStyle, false);
   } catch (err) { console.error(err); loadTxt.textContent = 'שגיאה בטעינת החומרים'; }
+  await loadLight(S.layout);
   drawMiniBase();
   applyViews();
   placeLights();
@@ -890,5 +913,5 @@ function frame() {
   frame();
   preload(allTex).catch(() => {});
   if (REC) document.body.classList.add('rec');
-  window.__app = { scene, renderer, dayAt, pls, perf, recPose: (p, q, fov) => { S.flying = null; controls.enabled = false; camera.position.set(...p); camera.quaternion.set(...q); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, labels, S, setStyle, setMode, toPlan, toOrbit, enterWalk, startTour, camera, player, look, applyTime, env, mirrors, controls, flyTo, T, tourStep, toTowers, setLayout, freeSpot, roomViews, shell, colliders: () => colliders };
+  window.__app = { mats, groups, furnGroups, furnSets, dayU, LMC: { spots, LM, VOL, FILE_W, FILE_H, inside: Array.from({ length: VOL.w * VOL.d }, (_, k) => { const x = VOL.x0 + (k % VOL.w) * VOL.s, z = VOL.z0 + (k / VOL.w | 0) * VOL.s; return [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]].some(([a, b]) => { const r = roomAt(x + a, z + b); return r && r.id !== 'core'; }) ? 1 : 0; }) }, scene, renderer, dayAt, pls, perf, recPose: (p, q, fov) => { S.flying = null; controls.enabled = false; camera.position.set(...p); camera.quaternion.set(...q); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, labels, S, setStyle, setMode, toPlan, toOrbit, enterWalk, startTour, camera, player, look, applyTime, env, mirrors, controls, flyTo, T, tourStep, rooms, nameOf, toTowers, setLayout, freeSpot, roomViews, shell, colliders: () => colliders };
 })();

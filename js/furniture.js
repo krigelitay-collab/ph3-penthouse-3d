@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Batch, section } from './build.js';
 import { H } from './plan.js';
+import * as soft from './soft.js';
 
 // Furniture placed on the sales-plan geometry (metres). Two layouts:
 //   'a'  classic   - lounge facing the terrace, dining in the west corner wing, four bedrooms
@@ -22,11 +23,10 @@ export function buildFurniture(mats, parent, layout = 'a') {
 
   // ---------- primitives in local space (call B.at first) ----------
   // stuffed pillow standing on its lower edge at (x, y, z), leaning back by `tilt`
-  function pillow(key, x, y, z, w, h, th, tilt = -0.35) {
-    const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position, f = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
-    for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i); p.setXYZ(i, f(a, 0.5) * w / 2, f(b, 0.5) * h / 2, f(c, 0.85) * th / 2); }
-    g.computeVertexNormals(); g.translate(0, h / 2, 0); g.rotateX(tilt); B.geo(key, g, x, y, z);
-  }
+  let sd = 1;                    // every pillow, cushion and sheet gets its own folds
+  function pillow(key, x, y, z, w, h, th, tilt = -0.35, turn = 0) { const g = soft.pillow(w, h, th * 1.12, ++sd); if (turn) { g.translate(0, -h / 2, 0); g.rotateZ(turn); g.translate(0, h / 2, 0); } g.rotateX(tilt); B.geo(key, g, x, y, z); }
+  const cushion = (key, x, y, z, w, h, d, o = {}) => { B.geo(key, soft.cushion(w, h, d, { seed: ++sd, ...o }), x, y, z); if (o.welt !== false) B.geo(key, soft.piping(w, h, d, o.r ?? 0.04), x, y, z); };
+  const cloth = (key, x1, x2, z1, z2, y, drop, o = {}) => B.geo(key, soft.cloth(x1, x2, z1, z2, y, drop, { seed: ++sd, ...o }));
   // open vessel with a rounded-rectangle plan: basins and the bathtub
   function vessel(key, x1, z1, x2, z2, y0, y1, th, r) {
     const rr = (P, a, b, c, d, q) => { P.moveTo(a + q, b); P.lineTo(c - q, b); P.quadraticCurveTo(c, b, c, b + q); P.lineTo(c, d - q); P.quadraticCurveTo(c, d, c - q, d); P.lineTo(a + q, d); P.quadraticCurveTo(a, d, a, d - q); P.lineTo(a, b + q); P.quadraticCurveTo(a, b, a + q, b); return P; };
@@ -47,23 +47,31 @@ export function buildFurniture(mats, parent, layout = 'a') {
   }
   // folded towels
   function towels(x, y, z, n = 3) { B.reset(); for (let i = 0; i < n; i++) B.rbox(['bedding', 'fabric2', 'bedding'][i % 3], x + i * 0.006, y + i * 0.062, z, x + 0.3 - i * 0.006, y + i * 0.062 + 0.058, z + 0.22, 0.026, 3); }
-  function sofa(len, dep = 0.95, { arms = true, seatKey = 'fabric', cush = 3, back = true } = {}) {
-    B.rbox(seatKey, 0, 0.06, 0, len, 0.26, dep, 0.05);                    // base
-    B.box('metal', 0.08, 0, 0.08, 0.12, 0.06, 0.12); B.box('metal', len - 0.12, 0, 0.08, len - 0.08, 0.06, 0.12);
-    B.box('metal', 0.08, 0, dep - 0.12, 0.12, 0.06, dep - 0.08); B.box('metal', len - 0.12, 0, dep - 0.12, len - 0.08, 0.06, dep - 0.08);
-    const a = arms ? 0.16 : 0, n = cush, cw = (len - 2 * a) / n;
+  function sofa(len, dep = 0.95, { arms = true, seatKey = 'fabric', cush = 3, back = true, look = 0, throwOn = '' } = {}) {
+    const a = arms ? 0.15 : 0, n = cush, cw = (len - 2 * a) / n;
+    for (const [x, z] of [[0.09, 0.09], [len - 0.09, 0.09], [0.09, dep - 0.09], [len - 0.09, dep - 0.09]]) B.cyl('metal', x, 0, z, 0.014, 0.011, 0.12, 10);
+    B.rbox(seatKey, 0.01, 0.11, 0.02, len - 0.01, 0.265, dep - 0.03, 0.03, 3);                                              // base
+    if (back) B.rbox(seatKey, a ? a - 0.01 : 0, 0.12, 0, len - (a ? a - 0.01 : 0), 0.66, 0.13, 0.04, 3);                    // back frame
     for (let i = 0; i < n; i++) {
-      B.rbox(seatKey, a + i * cw + 0.01, 0.26, 0.22, a + (i + 1) * cw - 0.01, 0.44, dep - 0.02, 0.07, 4);
-      if (back) B.rbox(seatKey, a + i * cw + 0.015, 0.4, 0.03, a + (i + 1) * cw - 0.015, 0.82, 0.27, 0.09, 4);
+      const x = a + i * cw + 0.004, w = cw - 0.008; cushion(seatKey, x, 0.262, 0.12, w, 0.165, dep - 0.13, { r: 0.045, crown: 0.024, dent: 0.006 });
+      if (!back) continue;
+      const g = soft.cushion(w - 0.012, 0.16, 0.43, { r: 0.05, crown: 0.05, seed: ++sd }); g.rotateX(Math.PI / 2); g.translate(0, 0.43, 0); g.rotateX(-0.13); B.geo(seatKey, g, x + 0.006, 0.425, 0.17);         // loose back cushion, leaning
     }
-    if (arms) { B.rbox(seatKey, 0, 0.2, 0, a, 0.6, dep, 0.06); B.rbox(seatKey, len - a, 0.2, 0, len, 0.6, dep, 0.06); }
-    if (back) { pillow('cushion', a + 0.3, 0.44, 0.34, 0.46, 0.44, 0.15, -0.3); pillow('cushion', len - a - 0.3, 0.44, 0.34, 0.46, 0.44, 0.15, -0.3); if (len > 2.05) pillow('bedding', a + 0.68, 0.44, 0.38, 0.4, 0.36, 0.13, -0.34); }
+    if (arms) for (const x of [0, len - a]) { B.rbox(seatKey, x, 0.1, 0.0, x + a, 0.585, dep, 0.035, 4); B.geo(seatKey, soft.piping(a, 0.585, dep, 0.035, 0.0035), x, 0, 0); }
+    if (back) {
+      const L = a + 0.27, R = len - a - 0.27, z = 0.42;
+      pillow('cushion', L, 0.425, z, 0.5, 0.47, 0.17, -0.34, 0.05); pillow('bedding', L + 0.3, 0.42, z + 0.1, 0.42, 0.4, 0.15, -0.42, -0.09);
+      if (look !== 1) pillow(seatKey === 'fabric2' ? 'cushion' : 'fabric2', R, 0.425, z, 0.5, 0.46, 0.17, -0.32, -0.06);
+      if (look === 2) pillow('cushion', R - 0.28, 0.42, z + 0.1, 0.5, 0.3, 0.14, -0.45, 0.04);
+    }
+    if (throwOn) { const x = throwOn === 'l' ? 0 : len - a; cloth('duvet', x - 0.012, x + a + 0.012, dep * 0.42, dep * 0.82, 0.592, [0.3, 0.24, 0, 0], { R: 0.03, amp: 0.012, wave: 0.014, skew: 0.05, scale: 5, step: 0.035 }); }
   }
-  function armchair(seatKey = 'fabric2') {
-    B.rbox(seatKey, 0, 0.18, 0, 0.78, 0.44, 0.8, 0.08, 4);
-    B.rbox(seatKey, 0.02, 0.3, 0, 0.76, 0.8, 0.22, 0.1, 4);
-    B.rbox(seatKey, 0, 0.3, 0, 0.14, 0.62, 0.78, 0.07); B.rbox(seatKey, 0.64, 0.3, 0, 0.78, 0.62, 0.78, 0.07);
-    for (const [x, z] of [[0.06, 0.06], [0.72, 0.06], [0.06, 0.74], [0.72, 0.74]]) B.cyl('wood2', x, 0, z, 0.02, 0.016, 0.18, 8);
+  // tub chair on slim legs
+  function armchair(seatKey = 'fabric2', extra = '') {
+    const r = 0.375; B.geo(seatKey, soft.tub(r, 0.1, 0.2, 0.74, 0.57), 0.39, 0, 0.4); B.geo(seatKey, new THREE.LatheGeometry([[0, 0.17], [r - 0.05, 0.17], [r - 0.012, 0.19], [r - 0.004, 0.23], [r - 0.012, 0.285], [r - 0.04, 0.3], [0, 0.3]].map(p => new THREE.Vector2(...p)), 44), 0.39, 0, 0.4);
+    B.geo(seatKey, soft.pad(0.292, 0.13, 0.022), 0.39, 0.3, 0.45);
+    for (const [x, z] of [[0.17, 0.18], [0.61, 0.18], [0.17, 0.62], [0.61, 0.62]]) B.cyl('wood2', x, 0, z, 0.017, 0.012, 0.18, 10);
+    if (extra) pillow(extra, 0.39, 0.42, 0.24, 0.42, 0.32, 0.14, -0.3, 0.04);
   }
   function chair(key = 'wood', seat = 'leather') {
     B.rbox(seat, 0.01, 0.435, 0.03, 0.45, 0.485, 0.46, 0.022, 3); B.box(key, 0.035, 0.4, 0.05, 0.425, 0.436, 0.435);
@@ -85,18 +93,32 @@ export function buildFurniture(mats, parent, layout = 'a') {
     B.box(leg, l - i - 0.08, 0, w / 2 - 0.05, l - i, h - th, w / 2 + 0.05);
     B.box(leg, i, 0, 0.12, i + 0.08, 0.04, w - 0.12); B.box(leg, l - i - 0.08, 0, 0.12, l - i, 0.04, w - 0.12);
   }
-  function bed(w, l, { head = 'fabric', linen = 'bedding', throwK = 'fabric2' } = {}) {
-    // local: headboard at z=0, foot at z=l, width along x
-    B.box('frame', 0.12, 0, 0.2, w - 0.12, 0.1, l - 0.15); B.rbox('wood', -0.04, 0.1, 0, w + 0.04, 0.28, l, 0.02);      // recessed plinth + frame
-    B.rbox(linen, 0.01, 0.28, 0.03, w - 0.01, 0.5, l - 0.03, 0.07, 4);                                                   // mattress
-    B.rbox('duvet', -0.03, 0.33, l * 0.32, w + 0.03, 0.585, l - 0.01, 0.1, 6);                                          // duvet hangs over the sides
-    B.rbox(linen, -0.035, 0.44, l * 0.32 - 0.03, w + 0.035, 0.6, l * 0.32 + 0.2, 0.06, 5);                              // turned-down sheet
-    B.rbox(throwK, -0.045, 0.4, l * 0.74, w + 0.045, 0.605, l * 0.93, 0.06, 4);
-    const n = Math.max(4, Math.round((w + 0.1) / 0.21)), cw = (w + 0.1) / n; for (let i = 0; i < n; i++) B.rbox(head, -0.05 + i * cw + 0.002, 0.24, -0.08, -0.05 + (i + 1) * cw - 0.002, 1.2, 0.0, 0.035, 3);   // channelled headboard
-    const two = w > 1.2, pw = two ? (w - 0.12) / 2 : w - 0.16;
-    for (let i = 0; i < (two ? 2 : 1); i++) { const x = 0.06 + pw / 2 + i * pw; pillow('bedding', x, 0.46, 0.14, pw * 0.96, 0.46, 0.17, -0.32); pillow('duvet', x, 0.47, 0.3, pw * 0.86, 0.38, 0.15, -0.5); }
-    pillow('cushion', w / 2, 0.48, 0.45, Math.min(0.55, w * 0.5), 0.3, 0.13, -0.55);
+  function bed(w, l, { head = 'fabric', linen = 'bedding', throwK = 'fabric2', look = 0 } = {}) {
+    // local: headboard at z=0, foot at z=l, width along x. look: 0 throw across the foot, 1 folded blanket, 2 duvet turned half open, 3 plain
+    B.box('frame', 0.12, 0, 0.2, w - 0.12, 0.1, l - 0.15); B.rbox('wood', -0.04, 0.1, 0, w + 0.04, 0.27, l, 0.012);      // recessed plinth + frame
+    B.geo(linen, soft.cushion(w - 0.03, 0.235, l - 0.05, { r: 0.06, crown: 0.008, seed: ++sd }), 0.015, 0.268, 0.03); B.geo(linen, soft.piping(w - 0.03, 0.235, l - 0.05, 0.06, 0.004), 0.015, 0.268, 0.03);   // mattress in its sheet
+    const t = l * (look === 2 ? 0.44 : 0.3), e = -0.022;
+    const U = { x1: e, x2: w - e, z1: t, z2: l, scale: 2.7, seed: ++sd, amp: 0.02, puff: 0.022, wave: 0.012 };
+    B.geo('duvet', soft.cloth(e, w - e, t, l, 0.56, [0.245, 0.245, 0, 0.245], { R: 0.075, ...U }));                                                    // duvet, hanging on three sides
+    cloth(look === 1 ? 'fabric2' : linen, e - 0.012, w - e + 0.012, t - 0.012, t + 0.27, 0.572, [0.222, 0.222, 0.06, 0], { R: 0.075, amp: 0.004, wave: 0.003, under: U });      // turned-down edge
+    if (look === 0) cloth(throwK, e - 0.012, w - e + 0.012, l * 0.7, l * 0.7 + 0.42, 0.573, [0.235, 0.2, 0, 0], { R: 0.075, amp: 0.008, wave: 0.004, scale: 4.2, skew: 0.09, under: U });
+    if (look === 1) for (let i = 0; i < 3; i++) B.geo(throwK, soft.cushion(w * 0.74 - i * 0.012, 0.035, 0.36 - i * 0.01, { r: 0.016, crown: 0.006, seed: ++sd }), w * 0.13 + i * 0.006, 0.592 + i * 0.033, l * 0.72 + i * 0.005);
+    const n = Math.max(4, Math.round((w + 0.1) / 0.21)), cw = (w + 0.1) / n; for (let i = 0; i < n; i++) B.rbox(head, -0.05 + i * cw + 0.002, 0.24, -0.08, -0.05 + (i + 1) * cw - 0.002, 1.12, 0.0, 0.035, 3);   // channelled headboard
+    const two = w > 1.15, pw = two ? (w - 0.08) / 2 : w - 0.12;
+    for (let i = 0; i < (two ? 2 : 1); i++) { const x = (two ? 0.04 : 0.06) + pw / 2 + i * pw; pillow(linen, x, 0.485, 0.165, pw * 0.97, 0.45, 0.19, -0.42, i ? -0.02 : 0.02); pillow('duvet', x + (i ? -0.02 : 0.015), 0.49, 0.27, pw * 0.88, 0.4, 0.17, -0.62, i ? 0.03 : -0.03); }
+    if (look !== 2) pillow('cushion', w / 2 + (two ? 0.05 : 0), 0.5, 0.42, Math.min(0.55, w * 0.52), 0.3, 0.14, -0.68, 0.03);
+    if (look === 0 && two) pillow('fabric2', w / 2 - 0.34, 0.5, 0.37, 0.4, 0.38, 0.14, -0.62, -0.06);
   }
+  // small lit things on a bedside table: lamp, book, glass
+  function bedside(x, y, z, flip = 1) { B.reset(); B.cyl('ceramic', x - 0.07 * flip, y, z, 0.035, 0.055, y + 0.16, 24); B.cyl('metal', x - 0.07 * flip, y + 0.16, z, 0.006, 0.006, y + 0.2, 8); B.cyl('lampShade', x - 0.07 * flip, y + 0.18, z, 0.075, 0.105, y + 0.33, 28, true); addL({ p: [x - 0.07 * flip, y + 0.25, z], small: true });
+    B.at(x + 0.1 * flip, z + 0.05, 0.3 * flip, y); B.box('wood2', -0.07, 0, -0.1, 0.07, 0.022, 0.1); B.box('bedding', -0.068, 0.003, -0.098, 0.072, 0.019, 0.098); B.reset(); B.cyl('glassRail', x + 0.11 * flip, y, z - 0.1, 0.03, 0.026, y + 0.11, 18); }
+  function openBook(x, y, z, rot = 0.3) { B.at(x, z, rot, y); B.box('wood2', -0.178, 0, -0.004, 0.178, 0.004, 0.244); B.geo('ceramicWhite', soft.book(), 0, 0.003, 0); B.reset(); }
+  // low bowl
+  function bowl(x, y, z, r = 0.13, key = 'ceramic') { B.reset(); B.geo(key, new THREE.LatheGeometry([[0, 0.006], [r * 0.4, 0], [r * 0.45, 0.006], [r * 0.8, r * 0.24], [r, r * 0.5], [r - 0.006, r * 0.5], [r * 0.76, r * 0.27], [r * 0.4, 0.016], [0, 0.014]].map(p => new THREE.Vector2(...p)), 40), x, y, z); }
+  function cup(x, y, z, key = 'ceramicWhite') { B.reset(); B.geo(key, new THREE.LatheGeometry([[0, 0.012], [0.024, 0.01], [0.026, 0.012], [0.036, 0.04], [0.038, 0.066], [0.0355, 0.066], [0.033, 0.04], [0, 0.02]].map(p => new THREE.Vector2(...p)), 24), x, y, z); B.cyl(key, x, y, z, 0.066, 0.05, y + 0.008, 28); }
+  // linen runner with bowls and candles along a dining table of size l x w at height y (current B.at frame)
+  function setTable(l, w, y) { B.geo('fabric2', soft.cloth(l * 0.1, l * 0.9, w / 2 - 0.17, w / 2 + 0.17, y + 0.0035, [0, 0, 0, 0], { amp: 0.002, seed: ++sd, step: 0.06 }));
+    for (const [d, h] of [[0.0, 0.24], [0.085, 0.17]]) { B.cyl('metal', l * 0.72 + d, y + 0.003, w / 2 - 0.03 + d * 0.8, 0.032, 0.034, y + 0.012, 24); B.cyl('metal', l * 0.72 + d, y + 0.012, w / 2 - 0.03 + d * 0.8, 0.007, 0.007, y + h * 0.45, 10); B.cyl('bedding', l * 0.72 + d, y + h * 0.45, w / 2 - 0.03 + d * 0.8, 0.0105, 0.0115, y + h + 0.06, 14); } }
   function night(key = 'wood') { B.rbox(key, 0, 0.0, 0, 0.48, 0.5, 0.4, 0.02); B.box('metal', 0.18, 0.36, 0.401, 0.3, 0.375, 0.41); }
   function wardrobe(len, dep = 0.6, h = H - 0.05, key = 'cabinet') {
     B.box('frame', 0.004, 0, 0.002, len - 0.004, h - 0.002, dep - 0.022); B.box(key, 0, 0, 0, 0.018, h, dep); B.box(key, len - 0.018, 0, 0, len, h, dep); B.box(key, 0.018, h - 0.03, 0.01, len - 0.018, h, dep);
@@ -105,10 +127,13 @@ export function buildFurniture(mats, parent, layout = 'a') {
     for (let i = 0; i < n; i++) B.box('metal', i * len / n + (i % 2 ? 0.04 : len / n - 0.06), 0.9, dep, i * len / n + (i % 2 ? 0.055 : len / n - 0.045), 1.4, dep + 0.025);
   }
   function desk(len, dep = 0.6) {
-    B.box('wood', 0, 0.72, 0, len, 0.75, dep);
-    B.box('metal', 0.03, 0, 0.03, 0.06, 0.72, dep - 0.03); B.box('metal', len - 0.06, 0, 0.03, len - 0.03, 0.72, dep - 0.03);
-    B.box('frame', len * 0.35, 0.75, 0.08, len * 0.35 + 0.5, 0.77, 0.4);    // laptop
-    B.cyl('lampShade', len - 0.2, 0.75, 0.15, 0.06, 0.08, 1.05, 16);
+    B.rbox('wood', 0, 0.715, 0, len, 0.75, dep, 0.006, 2);
+    for (const x of [0.035, len - 0.06]) { B.box('metal', x, 0, 0.04, x + 0.025, 0.715, 0.065); B.box('metal', x, 0, dep - 0.075, x + 0.025, 0.715, dep - 0.05); B.box('metal', x, 0, 0.065, x + 0.025, 0.02, dep - 0.075); }
+    const x = len * 0.5 - 0.16; B.rbox('steel', x, 0.75, 0.2, x + 0.32, 0.762, 0.42, 0.005, 2); B.box('metal', x + 0.02, 0.762, 0.225, x + 0.3, 0.7628, 0.32);                                           // laptop, open
+    { const g = new RoundedBoxGeometry(0.32, 0.215, 0.007, 2, 0.003), q = new THREE.PlaneGeometry(0.306, 0.196); for (const m of [g, q]) { m.translate(0, 0.1075, 0); if (m === q) m.translate(0, 0, 0.0038); m.rotateX(-0.28); } B.geo('steel', g, x + 0.16, 0.76, 0.2); B.geo('mirrorDark', q, x + 0.16, 0.76, 0.2); }
+    B.cyl('ceramic', 0.16, 0.75, 0.14, 0.036, 0.034, 0.85, 20); for (const [a, b] of [[0.01, 0.12], [-0.012, 0.3], [0.004, -0.2]]) B.geo('wood2', new THREE.CylinderGeometry(0.0035, 0.0035, 0.16, 6).rotateZ(b), 0.16 + a, 0.86, 0.14);     // pencils
+    B.box('fabric2', 0.12, 0.75, 0.28, 0.27, 0.762, 0.49); B.box('bedding', 0.122, 0.762, 0.283, 0.267, 0.766, 0.487);                                                                        // notebooks
+    B.cyl('metal', len - 0.17, 0.75, 0.14, 0.06, 0.065, 0.765, 28); B.cyl('metal', len - 0.17, 0.765, 0.14, 0.006, 0.006, 1.06, 8); B.cyl('lampShade', len - 0.17, 1.0, 0.14, 0.07, 0.105, 1.14, 28, true);
   }
   // foliage: alpha-tested leaf cards on real stems
   function card(key, x, y, z, w, h, yaw, tilt, roll = 0) {
@@ -264,13 +289,13 @@ export function buildFurniture(mats, parent, layout = 'a') {
   section('living / dining');
   if (layout === 'a') {
     rug(3.65, 5.3, 6.95, 7.6);
-    B.at(4.32, 5.0); sofa(2.3, 0.95, { arms: false, cush: 3 });               // back row facing the terrace
-    B.at(3.35, 7.62, Math.PI / 2); sofa(1.95, 0.95, { arms: true, cush: 2 }); // west leg facing east
+    B.at(4.32, 5.0); sofa(2.3, 0.95, { arms: false, cush: 3, look: 2 });               // back row facing the terrace
+    B.at(3.35, 7.62, Math.PI / 2); sofa(1.95, 0.95, { arms: true, cush: 2, look: 1, throwOn: 'l' }); // west leg facing east
     C(3.3, 4.95, 6.65, 5.98); C(3.3, 5.6, 4.3, 7.65);
     B.at(4.7, 6.3); B.rbox('stone', 0, 0, 0, 0.95, 0.36, 0.62, 0.03); B.rbox('stone', 0.55, 0, 0.35, 1.15, 0.28, 0.85, 0.03);
-    vase(4.95, 0.36, 6.5, 0.6); books(5.3, 0.36, 6.45, 3, 'x');
+    sprig(4.92, 0.36, 6.46, 0.6); openBook(5.32, 0.36, 6.42, 0.35); bowl(5.5, 0.28, 6.95, 0.12); cup(5.08, 0.36, 6.72); B.reset();
     C(4.65, 6.25, 5.9, 7.2);
-    B.at(7.42, 6.45, -Math.PI / 2); armchair(); B.at(7.42, 7.25, -Math.PI / 2); armchair();
+    B.at(7.42, 6.45, -Math.PI / 2); armchair('fabric2', 'cushion'); B.at(7.42, 7.25, -Math.PI / 2); armchair('fabric2');
     C(6.6, 6.4, 7.45, 8.05);
     // low sideboard + art on the south wall, east of the sliding door
     B.reset(); B.box('cabinet', 4.6, 0.04, 7.74, 6.3, 0.56, 8.12); B.box('frame', 4.62, 0, 7.76, 6.28, 0.04, 8.1);
@@ -284,28 +309,28 @@ export function buildFurniture(mats, parent, layout = 'a') {
       B.geo('metal', new THREE.TubeGeometry(c, 40, 0.012, 8)); B.cyl('lampShade', 3.95, 1.78, 6.1, 0.08, 0.2, 1.98, 24); addL({ p: [3.95, 1.74, 6.1], room: 'living', small: true }); }
     C(2.88, 5.1, 3.32, 5.55);
     // reading corner by the west windows
-    B.at(1.2, 5.75, 0.5); armchair('fabric'); B.at(0.75, 6.95, 1.2); armchair('fabric');
+    B.at(1.2, 5.75, 0.5); armchair('fabric', 'cushion'); B.at(0.75, 6.95, 1.2); armchair('fabric');
     B.reset(); B.cyl('wood', 2.05, 0, 6.85, 0.22, 0.22, 0.5, 28); B.cyl('wood2', 2.05, 0, 6.85, 0.05, 0.08, 0.48, 12);
-    B.rbox('fabric2', 0.35, 0, 5.0, 0.8, 0.4, 5.45, 0.1, 3);
+    openBook(2.05, 0.5, 6.76, -0.5); cup(2.16, 0.5, 6.95); B.at(0.6, 5.22); B.geo('fabric2', soft.pad(0.26, 0.38, 0.02)); B.geo('fabric2', new THREE.TorusGeometry(0.249, 0.005, 6, 40).rotateX(Math.PI / 2), 0, 0.31, 0); B.reset();   // side table, pouf
     C(0.3, 4.95, 2.3, 7.85);
     plant(0.55, 4.45, 1.15);
     // dining for 10 in the corner wing
-    B.at(0.8, 2.7); table(2.85, 0.95, 0.75, 'wood', 'wood2', 0.06);
+    B.at(0.8, 2.7); table(2.85, 0.95, 0.75, 'wood', 'wood2', 0.06); setTable(2.85, 0.95, 0.75);
     for (let i = 0; i < 5; i++) { const x = 0.95 + i * 0.55; B.at(x, 2.16); chair(); B.at(x + 0.46, 4.19, Math.PI); chair(); }   // backs away from the table
     C(0.65, 2.1, 3.75, 4.2);
-    sprig(1.9, 0.75, 3.17, 1.15); vase(2.6, 0.75, 3.2, 0.6);
+    sprig(1.95, 0.755, 3.17, 1.15); bowl(1.42, 0.755, 3.17, 0.15);
     pendant(2.22, 3.17, H, 'dining', 'linear', 1.8);
     pendant(5.3, 6.45, H, 'living');
   } else {
     // --- B: lounge turned to the west view, long table along the west glazing ---
     rug(3.55, 4.9, 7.55, 7.55);
-    B.at(7.93, 5.0, -Math.PI / 2); sofa(2.4, 0.95, { arms: true, cush: 3 });   // back to the entrance, facing west
+    B.at(7.93, 5.0, -Math.PI / 2); sofa(2.4, 0.95, { arms: true, cush: 3, look: 2, throwOn: 'r' });   // back to the entrance, facing west
     B.reset();
     C(6.95, 4.95, 7.98, 7.45);
-    B.at(3.72, 5.95, Math.PI / 2); armchair('fabric'); B.at(3.72, 7.35, Math.PI / 2); armchair('fabric');   // pair facing east
+    B.at(3.72, 5.95, Math.PI / 2); armchair('fabric', 'cushion'); B.at(3.72, 7.35, Math.PI / 2); armchair('fabric');   // pair facing east
     C(3.68, 5.1, 4.55, 7.4);
     B.reset(); B.cyl('stone', 5.75, 0, 6.25, 0.6, 0.6, 0.34, 48); B.cyl('stone', 5.75, 0, 6.25, 0.32, 0.36, 0.33, 32);
-    vase(5.6, 0.34, 6.1, 0.55); books(5.8, 0.34, 6.3, 4, 'x');
+    sprig(5.5, 0.34, 6.1, 0.62); openBook(5.92, 0.34, 6.12, 0.6); bowl(5.7, 0.34, 6.52, 0.12); B.reset();
     C(5.1, 5.6, 6.4, 6.9);
     B.reset(); B.cyl('wood', 6.55, 0, 7.75, 0.24, 0.24, 0.55, 28);
     floorLamp(7.6, 7.78);
@@ -315,10 +340,10 @@ export function buildFurniture(mats, parent, layout = 'a') {
     C(4.55, 7.7, 6.3, 8.13); C(6.25, 7.45, 6.85, 8.05);
     art(5.42, 1.5, 8.13, 1.5, 1.0, Math.PI, 1);
     // long dining table for 10 along the west windows
-    B.at(1.75, 4.55, -Math.PI / 2); table(2.85, 0.95, 0.75, 'wood', 'wood2', 0.06);
+    B.at(1.75, 4.55, -Math.PI / 2); table(2.85, 0.95, 0.75, 'wood', 'wood2', 0.06); setTable(2.85, 0.95, 0.75);
     for (let i = 0; i < 5; i++) { const c = 4.9 + i * 0.55; B.at(2.27, c - 0.23, -Math.PI / 2); chair(); B.at(0.28, c + 0.23, Math.PI / 2); chair(); }
     C(0.25, 4.5, 2.3, 7.45);
-    sprig(1.28, 0.75, 5.6, 1.15); vase(1.25, 0.75, 6.5, 0.6);
+    sprig(1.28, 0.755, 5.7, 1.15); bowl(1.28, 0.755, 5.18, 0.15);
     pendant(1.28, 5.98, H, 'dining', 'linear', 1.9, 'z');
     plant(3.35, 4.65, 0.9);
     // corner wing: grand piano facing the corner glazing, reading chair, lamp
@@ -392,7 +417,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
   // ================= BEDROOM 1 (2.86 x 3.00) =================
   section('bedroom 1');
   if (layout === 'a') {
-    B.at(9.72, 0.32); bed(0.95, 2.0); B.at(10.72, 0.27); night();
+    B.at(9.72, 0.32); bed(0.95, 2.0, { look: 1 }); B.at(10.72, 0.27); night(); bedside(10.96, 0.5, 0.45);
     B.at(12.46, 0.27, -Math.PI / 2); desk(1.3, 0.6); B.at(11.45, 0.85, Math.PI / 2); chair('wood', 'fabric2');
     wardrobeAt(9.63, 2.66, 11.25, 3.25, 'z+');
     rug(10.75, 1.0, 11.75, 2.4);
@@ -401,7 +426,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
   } else {
     // B: study / home office
     B.at(10.7, 0.27); desk(1.7, 0.65); B.at(11.75, 1.4, Math.PI); chair('wood', 'leather');
-    B.at(9.66, 2.55, Math.PI / 2); sofa(1.9, 0.88, { arms: true, cush: 2, seatKey: 'fabric2' });
+    B.at(9.66, 2.55, Math.PI / 2); sofa(1.9, 0.88, { arms: true, cush: 2, seatKey: 'fabric2', look: 1, throwOn: 'l' });
     B.at(9.63, 2.88); shelf(1.75, 0.34, 2.2, 5); B.reset();
     rug(10.65, 1.2, 12.1, 2.6);
     C(10.65, 0.25, 12.45, 1.45); C(9.6, 0.6, 10.6, 2.6); C(9.6, 2.85, 11.4, 3.25);
@@ -413,7 +438,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
   section('bedroom 2');
   shiftX(0.03);
   if (layout === 'a') {
-    B.at(12.64, -0.4); bed(1.0, 2.0); B.at(13.72, -0.47); night();
+    B.at(12.64, -0.4); bed(1.0, 2.0, { linen: 'fabric2', throwK: 'cushion', look: 0 }); B.at(13.72, -0.47); night(); bedside(13.96, 0.5, -0.28);
     B.at(15.68, -0.47, -Math.PI / 2); desk(1.6, 0.6); B.at(14.62, 0.3, Math.PI / 2); chair('wood', 'fabric2');
     wardrobeAt(12.6, 2.65, 14.7, 3.25, 'z+');
     rug(13.75, 0.8, 14.95, 2.3);
@@ -421,7 +446,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
     C(12.55, -0.5, 13.7, 1.65); C(13.7, -0.5, 14.2, -0.05); C(15.0, -0.5, 15.72, 1.2); C(14.55, -0.2, 15.1, 0.35); C(12.55, 2.6, 14.75, 3.3);
   } else {
     // B: guest room with a double bed against the west wall
-    B.at(12.66, 1.6, Math.PI / 2); bed(1.4, 1.95); B.at(12.62, -0.45); night();
+    B.at(12.66, 1.6, Math.PI / 2); bed(1.4, 1.95, { throwK: 'cushion', look: 2 }); B.at(12.62, -0.45); night(); bedside(12.86, 0.5, -0.25);
     B.at(12.62, 1.65); night();
     B.at(15.68, -0.47, -Math.PI / 2); desk(1.4, 0.6); B.at(14.62, 0.2, Math.PI / 2); chair('wood', 'fabric2');
     wardrobeAt(12.6, 2.65, 14.7, 3.25, 'z+');
@@ -434,9 +459,9 @@ export function buildFurniture(mats, parent, layout = 'a') {
   // ================= MASTER SUITE =================
   section('master suite');
   shiftX(0.06);
-  B.at(19.66, -0.43); bed(1.6, 2.05);
+  B.at(19.66, -0.43); bed(1.6, 2.05, { look: 0 });
   B.at(19.1, -0.45); night(); B.at(21.33, -0.45); night();
-  B.reset(); B.cyl('lampShade', 19.34, 0.5, -0.25, 0.1, 0.14, 0.82, 20); B.cyl('lampShade', 21.57, 0.5, -0.25, 0.1, 0.14, 0.82, 20);
+  bedside(19.34, 0.5, -0.26); bedside(21.57, 0.5, -0.26, -1); B.reset();
   B.reset(); B.rbox('leather', 19.8, 0.0, 1.72, 21.1, 0.45, 2.1, 0.04);
   rug(19.2, 0.6, 21.8, 2.3);
   wardrobeAt(18.9, 2.68, 22.01, 3.25, 'z+');
@@ -469,12 +494,12 @@ export function buildFurniture(mats, parent, layout = 'a') {
   section('bedroom 3');
   if (layout === 'a') {
     B.at(20.25, 3.42); desk(1.75, 0.55); B.at(20.9, 4.35, Math.PI); chair('wood', 'fabric2');
-    B.at(21.95, 5.22, -Math.PI / 2); bed(0.95, 1.95); art(20.75, 1.6, 6.25, 0.95, 0.7, Math.PI, 2);
+    B.at(21.95, 5.22, -Math.PI / 2); bed(0.95, 1.95, { look: 2, head: 'fabric2' }); art(20.75, 1.6, 6.25, 0.95, 0.7, Math.PI, 2);
     wardrobeAt(18.95, 4.62, 19.5, 6.22, 'x+');
     rug(20.2, 4.2, 21.6, 5.2);
     C(19.95, 5.25, 22.05, 6.3); C(20.2, 3.4, 22.05, 4.4); C(18.85, 4.6, 19.5, 6.25);
   } else {
-    B.at(20.15, 3.45); bed(1.2, 1.95); B.at(19.62, 3.42); night(); B.at(21.4, 3.42); night();
+    B.at(20.15, 3.45); bed(1.2, 1.95, { look: 1, head: 'fabric2' }); B.at(19.62, 3.42); night(); B.at(21.4, 3.42); night(); bedside(19.86, 0.5, 3.6); bedside(21.64, 0.5, 3.6, -1);
     B.at(22.0, 6.2, Math.PI); armchair('fabric2');
     wardrobeAt(18.95, 4.62, 19.5, 6.22, 'x+');
     rug(19.7, 4.3, 21.5, 5.9);
@@ -486,13 +511,13 @@ export function buildFurniture(mats, parent, layout = 'a') {
   shiftX(0);
   section('mamad');
   if (layout === 'a') {
-    B.at(21.02, 6.62, -Math.PI / 2); bed(0.95, 1.95);
+    B.at(21.02, 6.62, -Math.PI / 2); bed(0.95, 1.95, { look: 3, linen: 'fabric2' }); art(20.05, 1.6, 6.54, 1.05, 0.7, 0, 4);
     B.at(19.35, 8.66); desk(1.72, 0.55); B.at(19.98, 8.15); chair('wood', 'fabric2');
     wardrobeAt(17.82, 7.55, 18.38, 9.2, 'x+');
     C(19.0, 6.55, 21.1, 7.6); C(19.3, 8.05, 21.1, 9.24); C(17.8, 7.5, 18.4, 9.24);
   } else {
     // B: TV den - sofa on the west wall, media unit + screen on the east wall
-    B.at(17.82, 9.21, Math.PI / 2); sofa(2.0, 0.9, { arms: true, cush: 2, seatKey: 'fabric2' });
+    B.at(17.82, 9.21, Math.PI / 2); sofa(2.0, 0.9, { arms: true, cush: 2, seatKey: 'fabric2', look: 0, throwOn: 'l' });
     B.reset(); B.box('cabinet', 20.68, 0.05, 7.9, 21.1, 0.5, 9.2); B.box('frame', 21.07, 1.0, 8.0, 21.09, 1.75, 9.1);
     B.reset(); B.rbox('wood', 19.15, 0, 7.85, 19.95, 0.38, 8.7, 0.03);
     rug(18.9, 7.4, 20.5, 9.1);
@@ -535,9 +560,10 @@ export function buildFurniture(mats, parent, layout = 'a') {
   B.box('counter', 14.86, 0.87, 7.55, 15.54, 0.905, 8.9); for (const y of [1.4, 1.78]) B.rbox('wood', 14.862, y, 7.55, 15.16, y + 0.035, 8.9, 0.008);   // folding top and shelves over the machines
   towels(14.88, 1.435, 7.62); towels(14.88, 1.435, 7.95, 2); towels(14.88, 1.815, 8.55, 2); B.reset();
   for (const [z, h] of [[8.3, 0.24], [8.42, 0.19], [8.53, 0.27]]) { B.cyl('ceramic', 15.0, 1.435, z, 0.045, 0.05, 1.435 + h, 16); B.cyl('wood2', 15.0, 1.435 + h, z, 0.03, 0.03, 1.455 + h, 12); }
-  B.rbox('ceramic', 14.9, 1.815, 7.65, 15.12, 2.02, 8.0, 0.03); B.rbox('fabric2', 14.95, 0.905, 8.45, 15.35, 1.12, 8.82, 0.06, 3);
+  B.rbox('ceramic', 14.9, 1.815, 7.65, 15.12, 2.02, 8.0, 0.03); B.geo('rug', new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.145, 0.01], [0.172, 0.21], [0.178, 0.225], [0.166, 0.225], [0.16, 0.2], [0.13, 0.02], [0, 0.02]].map(p => new THREE.Vector2(...p)), 36), 15.18, 0.905, 8.66); cloth('bedding', 15.06, 15.3, 8.54, 8.78, 1.13, [0.02, 0.1, 0.02, 0.02], { amp: 0.03, scale: 6, R: 0.03, step: 0.03 });   // laundry basket
   B.box('cabinet', 16.74, 1.45, 7.55, 17.07, 2.25, 9.26); for (const z of [7.97, 8.4, 8.83]) { B.box('frame', 16.736, 1.45, z - 0.002, 16.742, 2.25, z + 0.002); B.box('frame', 16.496, 0.02, z - 0.002, 16.502, 0.88, z + 0.002); }
   C(14.85, 7.55, 15.52, 8.9); C(16.45, 7.55, 17.1, 9.3);
+  addL({ p: [15.97, H - 0.3, 8.4], room: 'service', small: true });
   // laundry balcony: drying lines, boiler, A/C
   B.reset();
   for (let i = 0; i < 6; i++) { const g = new THREE.CylinderGeometry(0.004, 0.004, 2.6, 4); g.rotateZ(Math.PI / 2); B.geo('metal', g, 16.1, 2.2, 9.75 + i * 0.13); }
@@ -550,11 +576,11 @@ export function buildFurniture(mats, parent, layout = 'a') {
   olive(-4.55, 7.65, 0.9); olive(-4.35, 13.75, 1.05);
   C(-5.0, 7.2, -4.1, 8.1); C(-5.1, 13.45, -4.1, 14.45);
   // lounge: outdoor sofa + coffee table + two lounge chairs
-  B.at(-3.2, 10.3, Math.PI); sofa(2.1, 0.9, { seatKey: 'outdoor', arms: true, cush: 3 });
+  B.at(-3.2, 10.3, Math.PI); sofa(2.1, 0.9, { seatKey: 'outdoor', arms: true, cush: 3, look: 2 });
   B.reset();
   B.box('wood', -3.5, 0, 8.75, -1.7, 0.08, 9.6);
   B.box('wood', -3.45, 0.08, 8.8, -1.75, 0.36, 9.55);
-  B.at(-2.55, 7.6, 0); armchair('outdoor'); B.at(-1.55, 7.6, 0); armchair('outdoor');
+  B.at(-2.55, 7.6, 0); armchair('outdoor', 'cushion'); B.at(-1.55, 7.6, 0); armchair('outdoor');
   B.reset();
   C(-5.35, 9.35, -3.15, 10.35); C(-3.55, 8.7, -1.65, 9.65); C(-2.6, 7.55, -0.7, 8.45);
   // round daybed with canopy hood

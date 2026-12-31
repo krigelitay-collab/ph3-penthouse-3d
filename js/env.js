@@ -122,6 +122,9 @@ export function buildEnvironment(scene, sun) {
     site.haze.value.copy(bdU.haze.value).multiplyScalar(0.82 * (nf > 0.5 ? 1 : 0.35 + 0.65 * day));
     return state;
   }
+  // height of the sun in degrees, and the hour at which it passes a given height (morning or evening)
+  function sunEl(hour, season) { const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + (season === 'summer' ? 172 : 355)) / 365), ha = (hour - (season === 'summer' ? 0.72 : -0.28) - 12) * 15 * Math.PI / 180; return Math.asin(Math.sin(LAT) * Math.sin(decl) + Math.cos(LAT) * Math.cos(decl) * Math.cos(ha)) * 180 / Math.PI; }
+  function hourAt(el, evening, season) { let a = evening ? 12.5 : 3, b = evening ? 21 : 12; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if ((sunEl(m, season) > el) === evening) a = m; else b = m; } return Math.round(a * 20) / 20; }
   function update(dt, t) {
     // plane: descending from north-west towards the airport in the south-east, loop 90 s
     const k = (t / 90) % 1; const p0 = geo(-3000, 5200), p1 = geo(5200, -6800);
@@ -129,5 +132,5 @@ export function buildEnvironment(scene, sun) {
     plane.lookAt(p1.x, 100, p1.y);
     root.traverse(o => { if (o.userData.blink) o.visible = (Math.floor(t * 1.1 + o.id) % 2) === 0 && state.night > 0.3; });
   }
-  return { root, setTime, update, state, sunDir, backdrop, twin: TWIN, towers, plane, low: bdU.low, site: site.site, city: site.city };
+  return { root, setTime, hourAt, update, state, sunDir, backdrop, twin: TWIN, towers, plane, low: bdU.low, site: site.site, city: site.city, streets: site.streets };
 }

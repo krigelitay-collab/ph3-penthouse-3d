@@ -16,8 +16,9 @@ export class Batch {
   push(key, geo) {
     geo.applyMatrix4(this.cur);
     geo.computeBoundingBox(); DEBUG.boxes.push({ key, label: DEBUG.label, b: geo.boundingBox.clone() });
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (geo.index) { const b = geo.boundingBox; geo = geo.toNonIndexed(); geo.boundingBox = b; }
     if (!this.keepUV) worldUV(geo, GRAIN[key]);
-    if (geo.index) geo = geo.toNonIndexed();
     for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
     (this.g[key] ||= []).push(geo);
     return geo;
@@ -75,9 +76,10 @@ export function worldUV(geo, grain) {
     const b = geo.boundingBox; b.getSize(_s); g = _s.x >= _s.y && _s.x >= _s.z ? 0 : _s.y >= _s.z ? 1 : 2; if (grain === 'up' && _s.y > 0.12) g = 1;
     const h = Math.sin(b.min.x * 12.98 + b.min.y * 41.3 + b.min.z * 78.23) * 43758.5; ou = (h - Math.floor(h)) * 5; ov = (h * 7.3 - Math.floor(h * 7.3)) * 5;
   }
-  const c = [0, 0, 0];
+  const c = [0, 0, 0]; let ax = 0, ay = 0, az = 0;
   for (let i = 0; i < p.count; i++) {
-    const ax = Math.abs(nn.getX(i)), ay = Math.abs(nn.getY(i)), az = Math.abs(nn.getZ(i)); c[0] = p.getX(i); c[1] = p.getY(i); c[2] = p.getZ(i);
+    if (i % 3 === 0) { ax = ay = az = 0; for (let q = i; q < i + 3; q++) { ax += nn.getX(q); ay += nn.getY(q); az += nn.getZ(q); } ax = Math.abs(ax); ay = Math.abs(ay); az = Math.abs(az); }   // one projection for the whole triangle, or the weave smears
+     c[0] = p.getX(i); c[1] = p.getY(i); c[2] = p.getZ(i);
     const k = ay >= ax && ay >= az ? 1 : ax >= az ? 0 : 2; let u = k === 0 ? 2 : 0, v = k === 1 ? 2 : 1;
     if (g >= 0 && v === g) { const t = u; u = v; v = t; }
     uv[i * 2] = c[u] + ou; uv[i * 2 + 1] = c[v] + ov;
