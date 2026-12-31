@@ -56,7 +56,7 @@ body[data-mode=walk] #filmbtn,body[data-mode=tour] #filmbtn{display:none}
 #film .fbar{position:absolute;left:5vw;right:5vw;bottom:4vh;height:3px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}
 #film .fbar i{display:block;height:100%;width:0;background:var(--accent)}
 #film .fsnd{position:absolute;top:18px;inset-inline-end:72px;height:44px;padding:0 16px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.25);font-size:14px}
-@media (max-width:900px){#filmbtn{top:auto;bottom:84px;left:auto;right:10px;transform:none}body:not(.panel-closed) #filmbtn{display:none}}
+@media (max-width:900px){#filmbtn{top:auto;bottom:84px;left:auto;right:10px;transform:none}body:not(.panel-closed) #filmbtn,body[data-mode=orbit] #filmbtn,body[data-mode=plan] #filmbtn{display:none}}
 
 @media (max-width:900px){
   body[data-mode=walk] #brand,body[data-mode=tour] #brand{display:none}

@@ -14,7 +14,7 @@ import { LM, VOL, FILE_W, FILE_H } from './lightmap.js';
 // through the glazing (with the walls in the way) plus light bounced on inside the room. Materials multiply their
 // ambient light by this map, so rooms are bright at the glass and fall off towards the corridor, as in a photograph.
 const X0 = -6.2, Z0 = -1.4, S = 0.1, W = 292, D = 168, N = W * D;
-export const dayU = { cutCol: { value: new THREE.Color('#4a4038') }, dayMap: { value: null }, dayK: { value: 0 }, lmMap: { value: null }, lmK: { value: 0 }, skyE: { value: new THREE.Color(2, 2, 2) }, sunW: { value: new THREE.Color(0, 0, 0) }, sunE: { value: new THREE.Color(0, 0, 0) }, lampC: { value: new THREE.Color(0, 0, 0) }, dayRect: { value: new THREE.Vector4(X0, Z0, 1 / (W * S), 1 / (D * S)) } };
+export const dayU = { cutCol: { value: new THREE.Color('#4a4038') }, dayMap: { value: null }, dayK: { value: 0 }, lmMap: { value: null }, lmK: { value: 0 }, outK: { value: 1 }, skyE: { value: new THREE.Color(2, 2, 2) }, sunW: { value: new THREE.Color(0, 0, 0) }, sunE: { value: new THREE.Color(0, 0, 0) }, lampC: { value: new THREE.Color(0, 0, 0) }, dayRect: { value: new THREE.Vector4(X0, Z0, 1 / (W * S), 1 / (D * S)) } };
 let level = null;
 export const dayAt = (x, z) => { if (!level) return 1; const i = Math.round((x - X0) / S), j = Math.round((z - Z0) / S); return i < 0 || j < 0 || i >= W || j >= D ? 1 : level[j * W + i]; };
 
@@ -73,7 +73,7 @@ export function bakeDaylight() {
 
 // reading the baked light: the map for walls, floors and ceilings, the probes (six directions, six heights) for the rest
 const BAKED = `
-  varying vec2 vLm; uniform sampler2D lmMap; uniform float lmK; uniform vec3 skyE, sunW, sunE, lampC;
+  varying vec2 vLm; uniform sampler2D lmMap; uniform float lmK, outK; uniform vec3 skyE, sunW, sunE, lampC;
   bool bakedArea( vec3 p ) { return p.y > -0.4 && p.y < 3.05 && p.x > -5.6 && p.x < 22.3 && p.z > -0.62 && p.z < 14.95 && ( p.z > 6.85 || p.x > -0.12 ); }
   vec4 baked( vec2 uv ) { vec3 a = texture2D( lmMap, uv ).rgb; float l = texture2D( lmMap, uv + vec2( 0.5, 0.0 ) ).r; a *= a; a *= a; l *= l; return vec4( a * vec3( 1.4, 0.7, 0.7 ), l * l * 3.0 ); }
   vec4 probeAt( float f, float y, vec2 g ) { return baked( vec2( ( f * ${VOL.w}.0 + g.x + 0.5 ) / ${FILE_W}.0, 1.0 - ( ${LM}.0 + y * ${VOL.d}.0 + g.y + 0.5 ) / ${FILE_H}.0 ) ); }
@@ -105,8 +105,9 @@ function patch(sh) {
         vec3 lamps = lampC * L.w;
         vec3 E = skyE * lev * tone + sunW * L.y + sunE * L.z + lamps;
         irradiance = mix( irradiance, E, lmK ); iblIrradiance *= 1.0 - lmK;
-        radiance *= mix( 1.0, clamp( dot( E, vec3( 0.16 ) ), 0.03, 1.2 ), lmK );
-      }
+        // the reflection map is one bright room for the whole flat: where hardly any sky comes in, polished stone would mirror windows that are not there
+        radiance *= mix( 1.0, clamp( dot( E, vec3( 0.16 ) ), 0.03, 1.2 ) * mix( 0.18, 1.0, max( metalnessFactor, smoothstep( 0.01, 0.12, L.x ) ) ), lmK );
+      } else { irradiance *= outK; iblIrradiance *= outK; radiance *= outK; }      // roofs and towers outside, seen through a window
     } else if ( dayK > 0.001 ) {
       vec3 dayN = inverseTransformDirection( geometryNormal, viewMatrix );
       vec4 dl = texture2D( dayMap, ( vDayP.xz + dayN.xz * 0.16 - dayRect.xy ) * dayRect.zw );

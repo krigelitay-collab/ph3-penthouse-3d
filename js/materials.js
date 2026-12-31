@@ -9,8 +9,8 @@ export function createMaterials(renderer) {
   for (const k of KEYS) m[k] = S({ color: '#cccccc', roughness: 0.8 });
   Object.assign(m, {
     glass: new THREE.MeshPhysicalMaterial({ color: '#cfe0e6', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide }),
-    glassRail: new THREE.MeshPhysicalMaterial({ color: '#d7eef2', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
-    glassShower: new THREE.MeshPhysicalMaterial({ color: '#e3f1f2', roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+    glassRail: new THREE.MeshPhysicalMaterial({ color: '#a9c2c6', roughness: 0.05, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }),
+    glassShower: new THREE.MeshPhysicalMaterial({ color: '#8fa6a6', roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
     mirror: S({ color: '#c9d0d3', roughness: 0.02, metalness: 1, envMapIntensity: 1.4 }),
     skirting: S({ color: '#e6e1d8', roughness: 0.6 }),
     doorFrame: S({ color: '#e9e4dc', roughness: 0.6 }),
@@ -92,7 +92,7 @@ async function bitmap(url) {
   return createImageBitmap(b, { colorSpaceConversion: 'none' });
 }
 // textiles: average colour of the photo, so a style's colour is the colour on screen and the photo only adds the weave
-const SOFT = new Set(['linen', 'boucle', 'velvet']);
+const SOFT = new Set(['linen', 'boucle', 'velvet', 'plaster', 'limewash', 'zellige']);
 function average(img) { try { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data, k = new THREE.Color(0, 0, 0), t = new THREE.Color(); for (let i = 0; i < d.length; i += 4) k.add(t.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace)); return k.multiplyScalar(4 / d.length); } catch { return null; } }
 export function loadTex(name, onProgress) {
   if (cache.has(name)) return cache.get(name);
@@ -141,6 +141,7 @@ export async function applyStyle(mats, style) {
   for (const [k, d] of Object.entries(defs)) {
     const mat = mats[k]; if (!mat) continue;
     mat.color.set(d.color || '#ffffff'); if (d.tex && SOFT.has(d.tex[0])) { const a = (await loadTex(d.tex[0])).avg; if (a) { mat.color.r = Math.min(3, mat.color.r / a.r); mat.color.g = Math.min(3, mat.color.g / a.g); mat.color.b = Math.min(3, mat.color.b / a.b); } }
+    if (d.lift) mat.color.multiplyScalar(d.lift);
     mat.roughness = d.rough ?? 0.8; mat.metalness = d.metal ?? 0;
     if (d.tex) {
       const t = await loadTex(d.tex[0]);
@@ -169,5 +170,5 @@ export function setNight(mats, f, day = 0) {
   mats.lampShade.emissiveIntensity = 0.04 + day * 0.06 * (1 - f) + f * 2.2;
   mats.emit.emissiveIntensity = 0.2 + day * 0.5 * (1 - f) + f * 3.2; mats.led.emissiveIntensity = f * 2.6;
   // at night the panes would mirror the bright studio environment as a grey film: let the city through
-  mats.glass.envMapIntensity = 1.6 - 1.45 * f; mats.glass.opacity = 0.16 - 0.09 * f; mats.glassRail.envMapIntensity = 1 - 0.85 * f; mats.glassRail.opacity = 0.2 - 0.1 * f;
+  mats.glass.envMapIntensity = 1.6 - 1.45 * f; mats.glass.opacity = 0.16 - 0.09 * f; mats.glassRail.envMapIntensity = 1 - 0.85 * f; mats.glassRail.opacity = 0.13 - 0.05 * f;
 }

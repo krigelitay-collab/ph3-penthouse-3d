@@ -615,6 +615,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
   // the covered loggia is lined: oak slats behind the daybed, travertine over the outdoor kitchen, shelf and wall lights
   for (let z = 8.5; z < 11.35; z += 0.085) B.box('wood', 5.855, 0.02, z, 5.888, 2.6, z + 0.045);
   B.box('frame', 5.885, 0.0, 8.42, 5.889, 2.62, 11.42);
+  B.box('stone', 5.87, 0.94, 11.44, 5.8895, 2.62, 14.79); B.box('stone', -0.72, 0, 14.779, 5.865, 2.62, 14.7985);     // the joints show stone, not the dark behind it
   for (let z = 11.44; z < 14.75; z += 0.84) for (const [y0, y1] of [[0.94, 1.76], [1.766, 2.62]]) B.box('stone', 5.866, y0, z, 5.889, y1, Math.min(14.79, z + 0.834));
   for (let x = -0.72; x < 5.85; x += 0.94) for (const [y0, y1] of [[0.0, 0.93], [0.936, 1.76], [1.766, 2.62]]) B.box('stone', x, y0, 14.775, Math.min(5.865, x + 0.934), y1, 14.798);
   B.rbox('wood', 3.0, 1.62, 14.55, 5.1, 1.66, 14.775, 0.01); books(3.15, 1.66, 14.57, 4, 'x'); for (const [x, h] of [[4.0, 0.24], [4.12, 0.3], [4.24, 0.21]]) B.cyl('glassRail', x, 1.66, 14.66, 0.03, 0.035, 1.66 + h, 12);

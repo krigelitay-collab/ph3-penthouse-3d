@@ -204,7 +204,9 @@ export function buildShell(mats, groups) {
   // covered loggia: slatted timber soffit + slab + edge beam where the roof stops
   { const [x1, z1, x2, z2] = terraceRoof;
     const cg = new THREE.PlaneGeometry(x2 - x1, z2 - z1); cg.rotateX(Math.PI / 2); cg.translate((x1 + x2) / 2, H - 0.012, (z1 + z2) / 2); C.push('ceiling', cg);
-    for (let x = x1 + 0.06; x < x2 - 0.05; x += 0.12) C.box('wood', x, H - 0.06, z1 + 0.05, x + 0.05, H - 0.005, z2 - 0.05);
+    // boards on a timber backing: a pale gap between thin slats turns into moire from a few metres away
+    C.box('wood', x1 + 0.05, H - 0.03, z1 + 0.05, x2 - 0.05, H - 0.014, z2 - 0.05);
+    for (let x = x1 + 0.06; x < x2 - 0.13; x += 0.16) C.box('wood', x, H - 0.06, z1 + 0.05, x + 0.135, H - 0.03, z2 - 0.05);
     R.box('roof', x1 - 0.12, H, z1, x2 + 0.1, H + 0.45, z2 + 0.1);
     R.box('facade', x1 - 0.14, H - 0.32, z1, x1, H + 0.45, z2 + 0.1);
     R.box('facade', x1 - 0.14, H - 0.32, z2 - 0.05, x2, H + 0.45, z2 + 0.12);

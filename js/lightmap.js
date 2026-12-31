@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { H, roomAt } from './plan.js';
 
 // Baked light. tools/bake_light.mjs traces the paths of daylight, sun bounce and lamps through the finished model and
-// stores them in one image per layout: a light map for the walls, floors and ceilings (5 cm a pixel) and a coarse
+// stores them in one image per layout: a light map for the walls, floors and ceilings (4 cm a pixel) and a coarse
 // volume of light (25 cm) for the furniture. This module lays out the light map; the baker and the page must agree on it.
-export const LM = 1024, RES = 0.05;
+export const LM = 1024, RES = 0.04;
 export const VOL = { x0: -5.75, z0: -0.875, s: 0.25, w: 114, d: 64, ys: [0.06, 0.45, 0.85, 1.3, 1.9, 2.7] };   // probes; six directions side by side, six heights stacked
 export const FILE_W = LM * 2, FILE_H = LM + VOL.d * 6;                                                           // left half: sky, sun from the west, sun from the east. right half: lamps
 const MAPPED = new Set(['wall', 'wetWall', 'accentWall', 'facade', 'floorMain', 'floorBed', 'floorWet', 'deck', 'ceiling']);

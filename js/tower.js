@@ -4,20 +4,20 @@ import * as THREE from 'three';
 // a dark vertical core stripe with louvres, cantilevered timber balconies with glass rails,
 // a stepped two-level penthouse crown with a ribbed white plant screen on top.
 export const FLOOR = 3.27;
-const TW = 9.6, TH = FLOOR * 4;           // facade texture tile: 3 bays x 4 floors
+const TW = 19.2, TH = FLOOR * 7;          // facade texture tile: 6 bays x 7 floors, so lit windows do not repeat visibly
 
 function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
 
 function facadeTex() {
-  const W = 512, Hh = Math.round(512 * TH / TW);
+  const W = 1024, Hh = Math.round(1024 * TH / TW);
   const c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d');
   const e = document.createElement('canvas'); e.width = W; e.height = Hh; const ge = e.getContext('2d');
-  const r = seeded(42), px = W / TW, fh = Hh / 4;
+  const r = seeded(42), px = W / TW, fh = Hh / 7;
   ge.fillStyle = '#000'; ge.fillRect(0, 0, W, Hh);
-  for (let f = 0; f < 4; f++) {
+  for (let f = 0; f < 7; f++) {
     const y0 = f * fh;
-    for (let b = 0; b < 3; b++) {
-      const x0 = b * 3.2 * px;
+    for (let b = 0; b < 6; b++) {
+      const x0 = b * 3.2 * px, home = r() < 0.5, hue = 26 + r() * 16, glow = r();   // a home is lit as a whole, each in its own warmth
       // glazing with sky reflection gradient
       const gr = g.createLinearGradient(0, y0, 0, y0 + fh); gr.addColorStop(0, '#7d93a1'); gr.addColorStop(0.55, '#5d7380'); gr.addColorStop(1, '#465965');
       g.fillStyle = gr; g.fillRect(x0, y0, 3.2 * px, fh);
@@ -25,8 +25,8 @@ function facadeTex() {
       g.fillStyle = '#e9e7e2'; for (const m of [1.07, 2.13]) g.fillRect(x0 + m * px - 1.5, y0, 3, fh);
       // lit / curtained panes (emissive)
       for (let k = 0; k < 3; k++) {
-        const u = r(); if (u < 0.42) {
-          const l = 58 + r() * 22; ge.fillStyle = `hsl(${30 + r() * 12},${55 + r() * 30}%,${l}%)`;
+        const u = r(); if (u < (home ? 0.72 : 0.08)) {
+          const l = 34 + glow * 34 + r() * 12; ge.fillStyle = `hsl(${hue + 4},${20 + (1 - glow) * 34}%,${l + 6}%)`;
           ge.fillRect(x0 + (0.12 + k * 1.07) * px, y0 + 0.36 * px, 0.9 * px, fh - 0.75 * px);
         } else if (u < 0.6) { g.fillStyle = 'rgba(240,236,228,.55)'; g.fillRect(x0 + (0.1 + k * 1.07) * px, y0 + 0.36 * px, 0.92 * px, fh - 0.75 * px); }
       }
@@ -64,13 +64,39 @@ function mBox(w, h, d, tw, th) {
   return g;
 }
 
+// Panes mirror a simple sky, skyline and street of the current hour. Every pane hangs a hair off true, so each one
+// catches a slightly different piece of the view: that is what makes a curtain wall read as glass from afar.
+export const reflU = { rTop: { value: new THREE.Color('#7fa6cf') }, rHor: { value: new THREE.Color('#dfe8ee') }, rCity: { value: new THREE.Color('#6d757c') }, rSun: { value: new THREE.Color(0, 0, 0) }, rSunDir: { value: new THREE.Vector3(0, 1, 0) } };
+function mirrorSky(m, mask, cells) {
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, reflU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW, vRN;').replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 rw = vec4( transformed, 1.0 ); vec3 rn = objectNormal;
+      #ifdef USE_INSTANCING
+        rw = instanceMatrix * rw;
+      #endif
+      vRW = ( modelMatrix * rw ).xyz; vRN = mat3( modelMatrix ) * rn;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRW, vRN; uniform vec3 rTop, rHor, rCity, rSun, rSunDir;
+      float rH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }`).replace('#include <opaque_fragment>', `
+      { float pane = ${mask}; if ( pane > 0.01 ) {
+        vec3 N = normalize( vRN ), V = normalize( vRW - cameraPosition ); vec2 cell = ${cells};
+        N = normalize( N + vec3( rH( cell ) - 0.5, ( rH( cell + 7.3 ) - 0.5 ) * 0.8, rH( cell + 3.1 ) - 0.5 ) * 0.035 );
+        vec3 R = reflect( V, N ); float az = atan( R.z, R.x ), sky = 0.03 + 0.075 * rH( vec2( floor( az * 26.0 ), 1.0 ) ) * rH( vec2( floor( az * 9.0 ), 5.0 ) );
+        vec3 c = mix( rHor, rTop, smoothstep( 0.0, 0.55, R.y ) ); c += rSun * pow( max( 0.0, dot( R, rSunDir ) ), 60.0 );
+        c = mix( rCity * ( 0.62 + 0.5 * rH( floor( vec2( az * 70.0, R.y * 60.0 ) ) ) ), c, smoothstep( sky - 0.006, sky + 0.006, R.y ) );
+        float F = 0.34 + 0.66 * pow( 1.0 - abs( dot( V, N ) ), 4.0 );
+        outgoingLight = mix( outgoingLight, ( outgoingLight - totalEmissiveRadiance ) * 0.45 + totalEmissiveRadiance * 1.15 + c * F, pane ); } }
+      #include <opaque_fragment>`); };
+  return m;
+}
+
 let shared = null;
 function mats() {
   if (shared) return shared;
   const [ft, fe] = facadeTex();
   const rib = ribTex(), louv = louvreTex();
   shared = {
-    facade: new THREE.MeshStandardMaterial({ map: ft, emissiveMap: fe, emissive: '#ffdcae', emissiveIntensity: 0, roughness: 0.35, metalness: 0.15 }),
+    facade: new THREE.MeshStandardMaterial({ map: ft, emissiveMap: fe, emissive: '#ffe6c6', emissiveIntensity: 0, roughness: 0.35, metalness: 0.15 }),
     white: new THREE.MeshStandardMaterial({ color: '#e9e6df', roughness: 0.7 }),
     roof: new THREE.MeshStandardMaterial({ color: '#cfcac2', roughness: 0.9 }),
     dark: new THREE.MeshStandardMaterial({ map: louv, color: '#ffffff', roughness: 0.6 }),
@@ -83,6 +109,8 @@ function mats() {
     topGlass: new THREE.MeshStandardMaterial({ color: '#2a3138', roughness: 0.06, metalness: 0.75, emissive: '#ffd9a8', emissiveIntensity: 0 }),
   };
   shared.rib.map.repeat.set(1, 1);
+  mirrorSky(shared.facade, 'smoothstep( 0.015, 0.06, sampledDiffuseColor.b - sampledDiffuseColor.r )', 'floor( vMapUv * vec2( 18.0, 7.0 ) )');
+  for (const k of ['glassPH', 'topGlass']) mirrorSky(shared[k], '0.9', 'floor( vec2( vRW.x + vRW.z, vRW.y ) / vec2( 1.05, 3.27 ) )');
   return shared;
 }
 export function towerNightMats() { const m = mats(); m.topGlass.userData.nightK = 0.25; return [m.facade, m.glassPH, m.topGlass]; }

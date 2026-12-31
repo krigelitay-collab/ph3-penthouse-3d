@@ -101,17 +101,19 @@ function placeLights() {
 // baked light of the current layout (tools/bake_light.mjs)
 const lightTex = {}, texLoad = new THREE.TextureLoader();
 async function loadLight(l) {
-  lightTex[l] ??= texLoad.loadAsync(`assets/light_${l}.webp`).then(t => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; return t; });
-  roomLight[l] ??= fetch(`assets/light_${l}.json`).then(r => r.json()).then(j => { if (j.hash !== shell.light.hash) console.warn('light map is older than the model, run tools/bake_light.mjs'); return j.rooms; }).catch(() => ({}));
-  const t = await lightTex[l].catch(() => null), r = await roomLight[l]; if (t && S.layout === l) { dayU.lmMap.value = t; eye.rooms = r; applyTime(); }
+  const v = shell.light.hash;   // files from another version of the model would paint the rooms with the wrong light: better none at all
+  lightTex[l] ??= texLoad.loadAsync(`assets/light_${l}.webp?v=${v}`).then(t => { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace; return t; });
+  roomLight[l] ??= fetch(`assets/light_${l}.json?v=${v}`).then(r => r.json()).then(j => { if (j.hash !== v) { console.warn('light map is older than the model, run tools/bake_light.mjs'); return null; } return j.rooms; }).catch(() => null);
+  const t = await lightTex[l].catch(() => null), r = await roomLight[l]; if (S.layout === l) { dayU.lmMap.value = r && t; eye.rooms = r; applyTime(); }
 }
 // The eye gets used to a room: a dim one opens it up, a bright one closes it a little. Rooms without a window have their lamps on by day.
-const roomLight = {}, eye = { rooms: null, gain: 1, on: 0, exp: 1, lamp: new THREE.Color(), dusk: 0, k: 1, still: true };
+const roomLight = {}, eye = { rooms: null, gain: 1, on: 0, exp: 1, lamp: new THREE.Color(), dusk: 0, k: 1, want: 1.75, noir: 0 };
 function adapt(dt, inside) {
   const r = inside && dayU.lmMap.value && eye.rooms && roomAt(camera.position.x, camera.position.z), a = r && eye.rooms[r.id]; let gain = 1, on = 0;
-  if (a) { on = a[0] < 0.03 ? 1 : 0; const l = c => c.r * 0.3 + c.g * 0.6 + c.b * 0.1, lp = Math.max(eye.dusk, on ? 0.75 : 0.08) * eye.k, A = l(dayU.skyE.value) * 1.32 * a[0] / (a[0] + 0.075) + l(dayU.sunW.value) * a[1] + l(eye.lamp) * lp * a[2]; gain = r.id === 'terrace' ? 1 - 0.36 * THREE.MathUtils.smoothstep(l(dayU.skyE.value), 0.6, 2.4) : THREE.MathUtils.clamp(Math.pow(1.75 / Math.max(A, 0.05), 0.5), 0.85, 1.75); }
+  if (a) { on = a[0] < 0.03 ? 1 : 0; const l = c => c.r * 0.3 + c.g * 0.6 + c.b * 0.1, lp = Math.max(eye.dusk, on ? 0.75 : 0.08) * eye.k, A = l(dayU.skyE.value) * 1.32 * a[0] / (a[0] + 0.075) + l(dayU.sunW.value) * a[1] + l(eye.lamp) * lp * a[2]; gain = r.id === 'terrace' ? 1 - 0.36 * THREE.MathUtils.smoothstep(l(dayU.skyE.value), 0.6, 2.4) : THREE.MathUtils.clamp(Math.pow(eye.want / Math.max(A, 0.05), 0.5), 0.85, 1.9 + eye.noir * 0.7); }
   const f = dt < 0 ? 1 : 1 - Math.exp(-dt * 2.4); eye.gain += (gain - eye.gain) * f; eye.on += (on - eye.on) * f;
-  renderer.toneMappingExposure = eye.exp * eye.gain; dayU.lampC.value.copy(eye.lamp).multiplyScalar(Math.max(eye.dusk, 0.08 + 0.67 * eye.on) * eye.k);
+  // the baked light already holds the broad corner shade, so the live contact shadows are lighter there
+  renderer.toneMappingExposure = eye.exp * eye.gain; env.skyLevel(renderer.toneMappingExposure); bloom.threshold = 1.05 / renderer.toneMappingExposure; if (gtao) gtao.blendIntensity = dayU.lmK.value > 0 ? 0.5 : 0.85; dayU.lampC.value.copy(eye.lamp).multiplyScalar(Math.max(eye.dusk, 0.08 + 0.67 * eye.on) * eye.k);
 }
 // recessed downlights (emissive discs) in every ceiling zone
 const spots = [];
@@ -199,10 +201,11 @@ function applyTime() {
   const inn = S.indoor;
   const noir = STYLES[S.style].id === 'noir' ? 1 : 0;   // dark finishes swallow light: the scheme gets more of it
   const nf = st.night, dusk = Math.max(nf, st.twi * 0.75);
-  hemi.intensity = (inn ? 0.62 + noir * 0.75 : 0.15) + (inn ? 0.72 + noir * 0.3 : 0.42) * up; hemi.color.set(inn ? (st.night > 0.5 ? '#ffe0b8' : '#fff1de') : st.night > 0.5 ? '#3a4a78' : '#cfe2ff'); hemi.groundColor.set(inn ? '#c9a57c' : '#8a7a66');
+  const amb = inn && !(dayU.lmMap.value && !qs.has('nolm'));   // baked rooms do not use this light, so it is set for what is outside the window
+  hemi.intensity = (amb ? 0.62 + noir * 0.75 : 0.15) + (amb ? 0.72 + noir * 0.3 : 0.42) * up; hemi.color.set(amb ? (st.night > 0.5 ? '#ffe0b8' : '#fff1de') : st.night > 0.5 ? '#3a4a78' : '#cfe2ff'); if (!amb && st.night < 0.5) hemi.color.lerp(new THREE.Color('#d9a58c'), st.golden * 0.75); hemi.groundColor.set(amb ? '#c9a57c' : '#8a7a66');
   scene.environmentIntensity = 0.12 + (inn ? 0.42 : 0.33) * up;
 
-  eye.exp = THREE.MathUtils.lerp(1.0, inn ? 1.08 : 0.9, nf) + st.golden * (S.scope === 'site' ? -0.06 : 0.08) + (inn ? noir * 0.12 : 0);
+  eye.exp = (S.scope === 'site' ? 1 - 0.2 * st.day : 1) * THREE.MathUtils.lerp(1.0, inn ? 1.08 : 0.9, nf) + st.golden * (S.scope === 'site' ? 0.14 : 0.08) + (inn ? noir * 0.12 : 0);
   // lamps stay on low while you are inside by day, as in a styled show flat
   setNight(mats, dusk, inn ? 1 : 0);
   for (const k of ['glass', 'glassRail', 'glassShower']) mats[k].envMapIntensity = (inn ? 0.4 : 0.9) * (1 - nf) * (0.3 + 0.7 * up) + 0.03;   // panes mirror the sky, which is dark at night
@@ -211,8 +214,8 @@ function applyTime() {
     dayU.lmK.value = inn && !qs.has('nolm') ? 1 : 0; const sk = (0.05 + 2.75 * up) * (1 + noir * 0.35), hs = Math.hypot(d.x, d.z) || 1, sunK = 3.4 * up * 2.2;
     dayU.skyE.value.set('#ffffff').lerp(new THREE.Color('#ffd9b0'), st.golden * 0.5).lerp(new THREE.Color('#8fa4d8'), nf).multiplyScalar(sk);
     dayU.sunW.value.copy(warm).multiplyScalar(sunK * Math.max(0, (d.x * -0.766 + d.z * -0.643) / hs) * Math.cos(d.y)); dayU.sunE.value.copy(warm).multiplyScalar(sunK * Math.max(0, (d.x * 0.602 + d.z * 0.799) / hs) * Math.cos(d.y));
-    eye.lamp.set(STYLES[S.style].light).lerp(new THREE.Color('#ffffff'), 0.35); eye.dusk = dusk; eye.k = 3.1 + noir * 1.6;
-  }
+    eye.lamp.set(STYLES[S.style].light).lerp(new THREE.Color('#ffffff'), 0.45); dayU.outK.value = 1 - 0.93 * nf; eye.dusk = dusk; eye.k = 3.1 + noir * 1.6; eye.noir = noir; eye.want = 1.75 + noir * 1.5;
+  } else dayU.lmK.value = 0;
   adapt(-1, S.mode === 'walk' || S.mode === 'tour');
   dayU.dayK.value = inn ? (1 - nf) * 0.95 : 0;
   pls.forEach(p => p.intensity = p.visible ? dusk * (p.userData.outdoor ? 4.5 : p.userData.small ? 2.6 : 5) * (inn ? 1.25 + noir * 0.55 : 1) + (inn && !p.userData.outdoor ? (1 - dusk) * p.userData.dark * (p.userData.small ? 3 : 2.8) : 0) : 0);
@@ -301,7 +304,8 @@ const player = new THREE.Vector3(10.05, 0, 5.8);
 const vel = new THREE.Vector3();
 const keys = {};
 // from outside the 3D neighbourhood stands in for the photo's blurry foreground; from inside the photo is all you see
-function showCity(v) { env.city.visible = env.streets.visible = v; env.low.value = v ? 1 : 0; }
+let cityOn = true;
+function showCity(v) { cityOn = v; env.city.visible = env.streets.visible = v; env.low.value = v ? 1 : 0; }
 function setMode(m) {
   if (S.mode === 'tour' && m !== 'tour') stopTour();
   stopInertia(); S.flat = null; const was = S.mode;
@@ -374,11 +378,13 @@ function shiftLens(inside) {
 // natural lens; a portrait phone needs a taller field of view to see as much of the room
 const lensFor = a => innerWidth < innerHeight ? 76 : a < 7.5 ? 66 : a < 14 ? 60 : 55;
 function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+// a phone held upright looks along the flat, so its long side fills the tall screen
+const orbitPose = () => { if (innerWidth >= innerHeight) return [ORBIT_POS.clone(), ORBIT_TGT.clone()]; const t = new THREE.Vector3(7.6, 0, 7.4), a = innerWidth / innerHeight; return [t.clone().add(new THREE.Vector3(-0.56, 0.83, 0.06).normalize().multiplyScalar(26.5 / Math.min(1, a) * 0.92)), t]; };
 function toOrbit() {
   const wasIn = isInside();
   setMode('orbit');
   // leave through the ceiling: rise straight up first
-  flyTo(ORBIT_POS.clone(), ORBIT_TGT.clone(), 2.0, null, wasIn ? new THREE.Vector3(camera.position.x, H + 10, camera.position.z) : null);
+  flyTo(...orbitPose(), 2.0, null, wasIn ? new THREE.Vector3(camera.position.x, H + 10, camera.position.z) : null);
 }
 // both CAZAR towers side by side, framed from the street (front, +z side)
 const TOWERS_TGT = new THREE.Vector3((-5.7 + TWIN.x2) / 2, -26, ((-1.1 + 15.15) / 2 + (TWIN.z1 + TWIN.z2) / 2) / 2);
@@ -487,10 +493,10 @@ function declutterLabels() {
 // window). Used for the plan labels, the room list and the tour.
 const VIEWS = {
   living: [7.6, 6.9, 1.42, -0.06], dining: [5.32, 3.88, 1.18, -0.1], kitchen: [8.9, 3.3, 1.02, -0.08], entry: [11.6, 5.5, 1.25, -0.08],
-  bed1: [12, 2.86, 0.55, -0.14], bed2: [15.2, 2.88, 0.52, -0.14], bed3: [19.42, 3.8, -1.95, -0.16], mamad: [18.4, 6.95, -2.0, -0.16], master: [19.22, 2.4, -0.58, -0.14], closets: [21.2, 2.35, 1.6, -0.1],
-  shower: [17.45, 1.3, 0.22, -0.16], bath: [16.08, 7.1, 0.05, -0.12], powder: [13.95, 4.62, 3.35, -0.5], service: [16.25, 9.02, 0.8, -0.34],
+  bed1: [12, 2.86, 0.55, -0.14], bed2: [15.2, 2.88, 0.34, -0.14], bed3: [19.42, 3.8, -1.95, -0.16], mamad: [18.4, 6.95, -2.0, -0.16], master: [19.22, 2.4, -0.58, -0.14], closets: [21.2, 2.35, 1.6, -0.1],
+  shower: [17.45, 1.3, 0.22, -0.16], bath: [16.3, 7.1, 0.1, -0.12], powder: [13.7, 6.0, -0.5, -0.36], service: [16.25, 9.02, 0.8, -0.34],
 };
-const VIEWS_B = { living: [7.72, 4.5, 1.95, -0.08], dining: [5.5, 3.9, 1.2, -0.1], bed2: [15.2, 2.88, 0.6, -0.14], bed3: [19.86, 5.9, -0.72, -0.14], mamad: [18.3, 6.92, -2.2, -0.14] };
+const VIEWS_B = { living: [7.72, 4.5, 1.95, -0.08], dining: [5.5, 3.9, 1.2, -0.1], bed2: [15.2, 2.88, 0.36, -0.14], bed3: [19.86, 5.9, -0.72, -0.14], mamad: [18.3, 6.92, -2.2, -0.14] };
 const roomViews = {};
 function applyViews() {
   for (const [id, [x, z, yaw, pitch]] of Object.entries(S.layout === 'b' ? { ...VIEWS, ...VIEWS_B } : VIEWS)) roomViews[id] = { x, z, yaw, pitch };
@@ -858,7 +864,7 @@ function frame() {
     if (!REC && S.mode !== 'plan' && Math.abs(camera.fov - ft) > 0.05) { camera.fov += (ft - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   if (S.mode === 'plan' && !S.flying && performance.now() - lblT > 250) { lblT = performance.now(); declutterLabels(); }
   if (floorPick.visible) { const k = 0.5 + 0.5 * Math.sin(performance.now() / 520); floorPick.userData.band.material.opacity = (floorPick.userData.hover ? 0.72 : 0.42) + 0.18 * k; }
-  { const show = (inside && camera.position.y < H - 0.05) || S.mode === 'towers'; if (groups.ceiling.visible !== show) { groups.ceiling.visible = show; groups.roof.visible = show; reshadow(); if (inside) showCity(false); } }
+  { const show = (inside && camera.position.y < H - 0.05) || S.mode === 'towers'; if (groups.ceiling.visible !== show) { groups.ceiling.visible = show; groups.roof.visible = show; reshadow(); } if (cityOn && inside && !S.flying && camera.position.y < H - 0.05) showCity(false); }
   for (const d of shell.doors) {
     // a door stays shut while you are in the room it closes, and opens as you walk up to it
     if (inside) { const here = roomAt(camera.position.x, camera.position.z), rad = here && here === d.priv ? 0.4 : 2.1; d.target = d.type !== 'entry' && Math.hypot(camera.position.x - d.center[0], camera.position.z - d.center[1]) < rad ? 1 : 0; }
@@ -908,9 +914,11 @@ function frame() {
   else if (startMode === 'plan') toPlan();
   else if (startMode === 'tour') startTour();
   else if (startMode === 'towers') toTowers();
-  else if (startMode === 'orbit') flyTo(ORBIT_POS.clone(), ORBIT_TGT.clone(), 4.5);
+  else if (startMode === 'orbit') flyTo(...orbitPose(), 4.5);
   else toTowers(4.2);   // open on both towers, whole; click floor 22 to go in
   frame();
+  // the section view uses its own version of every material: prepare it quietly while the towers are on screen
+  if (renderer.compileAsync && !REC) setTimeout(() => { if (S.mode === 'orbit') return; const g = [groups.shell, groups.furn]; setCut(true, mats, g, gtao); renderer.setRenderTarget(composer.renderTarget1); renderer.compileAsync(scene, camera).catch(() => {}); renderer.setRenderTarget(null); setCut(false, mats, g, gtao); reshadow(); }, 6500);
   preload(allTex).catch(() => {});
   if (REC) document.body.classList.add('rec');
   window.__app = { mats, groups, furnGroups, furnSets, dayU, LMC: { spots, LM, VOL, FILE_W, FILE_H, inside: Array.from({ length: VOL.w * VOL.d }, (_, k) => { const x = VOL.x0 + (k % VOL.w) * VOL.s, z = VOL.z0 + (k / VOL.w | 0) * VOL.s; return [[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]].some(([a, b]) => { const r = roomAt(x + a, z + b); return r && r.id !== 'core'; }) ? 1 : 0; }) }, scene, renderer, dayAt, pls, perf, recPose: (p, q, fov) => { S.flying = null; controls.enabled = false; camera.position.set(...p); camera.quaternion.set(...q); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, labels, S, setStyle, setMode, toPlan, toOrbit, enterWalk, startTour, camera, player, look, applyTime, env, mirrors, controls, flyTo, T, tourStep, rooms, nameOf, toTowers, setLayout, freeSpot, roomViews, shell, colliders: () => colliders };
