@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { walls, openings, rooms, roomAt, terraceRoof } from './plan.js';
 
-// A lamp reaches 6.5 m. Skip the shading for lamps that are off or out of reach, instead of running all of them for every pixel.
-{ const C = THREE.ShaderChunk, k = 'getPointLightInfo( pointLight, geometryPosition, directLight );', src = C.lights_fragment_begin, at = src.indexOf(k), re = src.indexOf('RE_Direct( directLight', at);
-  if (at > 0 && re > at) C.lights_fragment_begin = src.slice(0, re) + 'if ( directLight.visible ) ' + src.slice(re); }
+// Lamps: one plain loop instead of a copy of the shading code per lamp (programs compile several times faster), and
+// a lamp that is off or out of its 6.5 m reach is skipped for that pixel.
+{ const C = THREE.ShaderChunk, src = C.lights_fragment_begin, p = src.indexOf('PointLight pointLight;'), a = src.indexOf('#pragma unroll_loop_start', p), end = '#pragma unroll_loop_end', b = src.indexOf(end, a);
+  if (p > 0 && a > p && b > a) C.lights_fragment_begin = src.slice(0, a) + `for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+    pointLight = pointLights[ i ]; getPointLightInfo( pointLight, geometryPosition, directLight );
+    if ( directLight.visible ) RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  }` + src.slice(b + end.length); }
 
 // Daylight inside the flat, computed once from the real windows: for every 10 cm of floor, how much sky it sees
 // through the glazing (with the walls in the way) plus light bounced on inside the room. Materials multiply their

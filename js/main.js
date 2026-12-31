@@ -874,6 +874,8 @@ function frame() {
   placeLights();
   if (qs.get('layout') === 'b') setLayout('b');
   applyTime();
+  // compile every material in parallel while the loading screen is up, so nothing freezes on the first frames
+  if (renderer.compileAsync) { loadTxt.textContent = 'מכין תאורה וחומרים'; renderer.setRenderTarget(composer.renderTarget1); const warm = renderer.compileAsync(scene, camera).catch(() => {}); renderer.setRenderTarget(null); await Promise.race([warm, new Promise(f => setTimeout(f, 15000))]); }
   // cinematic intro: from the aerial view over Ramat Gan into the flat
   camera.position.set(-160, 120, 170); camera.lookAt(8, -20, 6);
   setMode('orbit');
@@ -888,5 +890,5 @@ function frame() {
   frame();
   preload(allTex).catch(() => {});
   if (REC) document.body.classList.add('rec');
-  window.__app = { scene, renderer, dayAt, pls, recPose: (p, q, fov) => { S.flying = null; controls.enabled = false; camera.position.set(...p); camera.quaternion.set(...q); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, labels, S, setStyle, setMode, toPlan, toOrbit, enterWalk, startTour, camera, player, look, applyTime, env, mirrors, controls, flyTo, T, tourStep, toTowers, setLayout, freeSpot, roomViews, shell, colliders: () => colliders };
+  window.__app = { scene, renderer, dayAt, pls, perf, recPose: (p, q, fov) => { S.flying = null; controls.enabled = false; camera.position.set(...p); camera.quaternion.set(...q); if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } }, labels, S, setStyle, setMode, toPlan, toOrbit, enterWalk, startTour, camera, player, look, applyTime, env, mirrors, controls, flyTo, T, tourStep, toTowers, setLayout, freeSpot, roomViews, shell, colliders: () => colliders };
 })();
