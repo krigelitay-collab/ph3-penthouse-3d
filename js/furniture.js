@@ -136,8 +136,8 @@ export function buildFurniture(mats, parent, layout = 'a') {
     B.cyl('metal', len - 0.17, 0.75, 0.14, 0.06, 0.065, 0.765, 28); B.cyl('metal', len - 0.17, 0.765, 0.14, 0.006, 0.006, 1.06, 8); B.cyl('lampShade', len - 0.17, 1.0, 0.14, 0.07, 0.105, 1.14, 28, true);
   }
   // foliage: alpha-tested leaf cards on real stems
-  function card(key, x, y, z, w, h, yaw, tilt, roll = 0) {
-    const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0);
+  function card(key, x, y, z, w, h, yaw, tilt, roll = 0, spin = 0) {
+    const g = new THREE.PlaneGeometry(w, h); g.translate(0, h / 2, 0); if (spin) g.rotateY(spin);
     g.rotateZ(roll); g.rotateX(tilt); g.rotateY(yaw);
     B.keepUV = true; B.geo(key, g, x, y, z); B.keepUV = false;
   }
@@ -151,32 +151,50 @@ export function buildFurniture(mats, parent, layout = 'a') {
     // fiddle-leaf fig in a tapered pot
     B.reset(); pot(x, z, 0.2 * s, 0.15 * s, 0.46 * s, key);
     const r = new rng(x * 13 + z * 7);
-    for (let k = 0; k < 3; k++) {
-      const a0 = k * 2.1 + r.n(), lean = 0.05 + r.n() * 0.1, top = (1.15 + r.n() * 0.5) * s;
-      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(x + (k - 1) * 0.03 * s, 0.42 * s, z), new THREE.Vector3(x + Math.cos(a0) * lean * 0.5, top * 0.6, z + Math.sin(a0) * lean * 0.5), new THREE.Vector3(x + Math.cos(a0) * lean, top, z + Math.sin(a0) * lean)]);
-      B.geo('trunk', new THREE.TubeGeometry(c, 10, 0.014 * s, 5));
-      const n = 9 + Math.floor(r.n() * 4);
+    for (let k = 0; k < 4; k++) {
+      const a0 = k * 1.65 + r.n() * 0.8, lean = (0.09 + r.n() * 0.13) * s, top = (1.0 + r.n() * 0.62) * s, cx = Math.cos(a0), cz = Math.sin(a0);
+      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(x + cx * 0.03 * s, 0.42 * s, z + cz * 0.03 * s), new THREE.Vector3(x + cx * lean * 0.45, top * 0.66, z + cz * lean * 0.45), new THREE.Vector3(x + cx * lean, top, z + cz * lean)]);
+      limb('trunk', c, 0.0125 * s, 0.004 * s, 12, 6);
+      // leaves spiral up the stem: long and drooping below, small and upright at the tip
+      const n = 13 + Math.floor(r.n() * 4);
       for (let i = 0; i < n; i++) {
-        const t = 0.35 + 0.65 * (i / n), p = c.getPoint(t);
-        const L = (0.24 + r.n() * 0.1) * s * (1.1 - t * 0.35);
-        card('leafCard', p.x, p.y, p.z, L * 0.72, L, i * 2.4 + a0, -0.5 - r.n() * 0.6, (r.n() - 0.5) * 0.4);
+        const u = i / (n - 1), t = 0.4 + 0.6 * u, p = c.getPoint(t), L = (0.25 + r.n() * 0.09) * s * (1.1 - u * 0.42);
+        leaf(p.x, p.y, p.z, L * 0.7, L, i * 2.4 + a0, -(1.2 - Math.pow(u, 3) * 0.85) - (r.n() - 0.5) * 0.4, 0.45 + r.n() * 0.75 - u * 0.25, r);
       }
     }
+  }
+  // a stem or branch that gets thinner towards its end
+  function limb(key, curve, r0, r1, n = 10, m = 6) {
+    const g = new THREE.TubeGeometry(curve, n, 1, m), q = g.attributes.position, c = new THREE.Vector3();
+    for (let i = 0; i <= n; i++) { curve.getPointAt(i / n, c); const R = r0 + (r1 - r0) * (i / n); for (let j = 0; j <= m; j++) { const k = i * (m + 1) + j; q.setXYZ(k, c.x + (q.getX(k) - c.x) * R, c.y + (q.getY(k) - c.y) * R, c.z + (q.getZ(k) - c.z) * R); } }
+    B.geo(key, g);
+  }
+  // one real leaf: folded along its rib, drooping towards the tip, with a slightly wavy edge
+  function leaf(x, y, z, w, h, yaw, tilt, droop, r) {
+    const g = new THREE.PlaneGeometry(w, h, 4, 7), q = g.attributes.position, ph = r.n() * 6; g.translate(0, h / 2, 0);
+    for (let i = 0; i < q.count; i++) {
+      const px = q.getX(i), v = q.getY(i) / h, e = Math.abs(px) / (w / 2), an = droop * v * v; let yy = 0, zz = 0;
+      yy = h * (v - an * an * v * 0.18); zz = -h * an * v * 0.42;
+      q.setXYZ(i, px * (1 - 0.1 * e), yy, zz + e * e * w * 0.16 + Math.sin(v * 9 + ph + (px > 0 ? 1.4 : 0)) * e * w * 0.035);
+    }
+    g.computeVertexNormals(); g.translate(0, 0.02 * h, 0); g.rotateX(tilt); g.rotateY(yaw);
+    B.keepUV = true; B.geo('leafCard', g, x, y, z); B.keepUV = false;
   }
   function olive(x, z, s = 1) {
     B.reset(); pot(x, z, 0.36 * s, 0.3 * s, 0.72 * s, 'ceramic');
     const r = new rng(x * 3 + z * 11);
-    const base = new THREE.Vector3(x, 0.68 * s, z), trunkTop = new THREE.Vector3(x + 0.05 * s, 1.35 * s, z - 0.03 * s);
-    B.geo('trunk', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base, new THREE.Vector3(x - 0.06 * s, 1.0 * s, z + 0.04 * s), trunkTop]), 10, 0.065 * s, 7));
-    for (let k = 0; k < 4; k++) {
-      const a = k * 1.57 + r.n() * 0.6, d = (0.28 + r.n() * 0.18) * s, top = new THREE.Vector3(x + Math.cos(a) * d, (1.85 + r.n() * 0.4) * s, z + Math.sin(a) * d);
-      const limb = new THREE.CatmullRomCurve3([trunkTop, trunkTop.clone().lerp(top, 0.5).add(new THREE.Vector3(0, 0.08 * s, 0)), top]);
-      B.geo('trunk', new THREE.TubeGeometry(limb, 8, 0.03 * s, 5));
-      for (let i = 0; i < 18; i++) {
-        const t = 0.45 + r.n() * 0.55, p = limb.getPoint(t);
-        const ox = (r.n() - 0.5) * 0.4 * s, oy = (r.n() - 0.2) * 0.3 * s, oz = (r.n() - 0.5) * 0.4 * s;
-        card('oliveCard', p.x + ox, p.y + oy, p.z + oz, 0.3 * s, 0.38 * s, r.n() * 6.28, -0.3 - r.n() * 1.1, (r.n() - 0.5) * 1.2);
-      }
+    const base = new THREE.Vector3(x, 0.66 * s, z), mid = new THREE.Vector3(x - 0.05 * s, 0.98 * s, z + 0.035 * s), fork = new THREE.Vector3(x + 0.03 * s, 1.3 * s, z - 0.02 * s), core = new THREE.Vector3(x, 1.92 * s, z);
+    limb('trunk', new THREE.CatmullRomCurve3([base, mid, fork, new THREE.Vector3(x + 0.01 * s, 1.62 * s, z)]), 0.062 * s, 0.026 * s, 14, 9);
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.05 + r.n() * 0.5, d = (0.3 + r.n() * 0.2) * s, top = new THREE.Vector3(x + Math.cos(a) * d, (1.75 + r.n() * 0.5) * s, z + Math.sin(a) * d), from = new THREE.Vector3().lerpVectors(mid, fork, 0.75 + r.n() * 0.25);
+      const cv = new THREE.CatmullRomCurve3([from, from.clone().lerp(top, 0.5).add(new THREE.Vector3(Math.cos(a) * 0.05 * s, -0.03 * s, Math.sin(a) * 0.05 * s)), top]);
+      limb('trunk', cv, 0.026 * s, 0.006 * s, 9, 6);
+    }
+    // the crown: small sprays all over a loose round head, each growing outwards
+    for (let i = 0; i < 260; i++) {
+      const v = 1 - 2 * (i + 0.5) / 260, ph = i * 2.39996, rad = (0.5 + 0.5 * Math.cbrt(r.n())) * (0.94 + 0.12 * Math.sin(ph * 1.7 + v * 5)), q = Math.sqrt(1 - v * v);
+      const nx = Math.cos(ph) * q, ny = v, nz = Math.sin(ph) * q, px = core.x + nx * 0.55 * s * rad * 0.8, py = core.y + ny * 0.42 * s * rad * 0.8, pz = core.z + nz * 0.55 * s * rad * 0.8;
+      card('oliveCard', px, py, pz, (0.17 + r.n() * 0.06) * s, (0.23 + r.n() * 0.08) * s, Math.atan2(nx, nz) + (r.n() - 0.5) * 1.1, Math.acos(Math.max(-1, Math.min(1, ny))) * 0.85 + (r.n() - 0.5) * 0.7, (r.n() - 0.5) * 0.9, r.n() * 3.14);
     }
   }
   function rug(x1, z1, x2, z2, key = 'rug') { B.reset(); B.rbox(key, x1, 0.002, z1, x2, 0.018, z2, 0.008, 2); }
@@ -563,6 +581,7 @@ export function buildFurniture(mats, parent, layout = 'a') {
   B.rbox('ceramic', 14.9, 1.815, 7.65, 15.12, 2.02, 8.0, 0.03); B.geo('rug', new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.145, 0.01], [0.172, 0.21], [0.178, 0.225], [0.166, 0.225], [0.16, 0.2], [0.13, 0.02], [0, 0.02]].map(p => new THREE.Vector2(...p)), 36), 15.18, 0.905, 8.66); cloth('bedding', 15.06, 15.3, 8.54, 8.78, 1.13, [0.02, 0.1, 0.02, 0.02], { amp: 0.03, scale: 6, R: 0.03, step: 0.03 });   // laundry basket
   B.box('cabinet', 16.74, 1.45, 7.55, 17.07, 2.25, 9.26); for (const z of [7.97, 8.4, 8.83]) { B.box('frame', 16.736, 1.45, z - 0.002, 16.742, 2.25, z + 0.002); B.box('frame', 16.496, 0.02, z - 0.002, 16.502, 0.88, z + 0.002); }
   C(14.85, 7.55, 15.52, 8.9); C(16.45, 7.55, 17.1, 9.3);
+  B.reset(); B.box('led', 15.12, 1.392, 7.6, 15.134, 1.4, 8.85); for (const z of [7.8, 8.2, 8.6]) addL({ p: [15.127, 1.38, z], room: 'service', small: true, strip: true });   // light under the shelf (baked only)
   addL({ p: [15.97, H - 0.3, 8.4], room: 'service', small: true });
   // laundry balcony: drying lines, boiler, A/C
   B.reset();

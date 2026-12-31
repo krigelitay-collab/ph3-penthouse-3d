@@ -93,7 +93,7 @@ const wallColliders = shell.colliders;
 const pls = [];
 for (let i = 0; i < (LOW ? 8 : 18); i++) { const p = new THREE.PointLight('#ffd6a0', 0, 6.5, 1.6); p.visible = false; scene.add(p); pls.push(p); }
 function placeLights() {
-  const L = furn.lights.filter(l => !LOW || !l.small).slice(0, pls.length);
+  const L = furn.lights.filter(l => !l.strip && (!LOW || !l.small)).slice(0, pls.length);
   pls.forEach((p, i) => { const l = L[i]; p.visible = !!l; if (!l) return; p.position.set(...l.p); p.userData = l; l.dark = THREE.MathUtils.clamp((0.72 - dayAt(l.p[0], l.p[2])) / 0.4, 0, 1);   // by day only the windowless rooms keep their lamps on
     p.distance = l.outdoor ? 7 : 6.5; });
   if (typeof applyTime === 'function' && S) applyTime();
@@ -113,7 +113,8 @@ function adapt(dt, inside) {
   if (a) { on = a[0] < 0.03 ? 1 : 0; const l = c => c.r * 0.3 + c.g * 0.6 + c.b * 0.1, lp = Math.max(eye.dusk, on ? 0.75 : 0.08) * eye.k, A = l(dayU.skyE.value) * 1.32 * a[0] / (a[0] + 0.075) + l(dayU.sunW.value) * a[1] + l(eye.lamp) * lp * a[2]; gain = r.id === 'terrace' ? 1 - 0.36 * THREE.MathUtils.smoothstep(l(dayU.skyE.value), 0.6, 2.4) : THREE.MathUtils.clamp(Math.pow(eye.want / Math.max(A, 0.05), 0.5), 0.85, 1.9 + eye.noir * 0.7); }
   const f = dt < 0 ? 1 : 1 - Math.exp(-dt * 2.4); eye.gain += (gain - eye.gain) * f; eye.on += (on - eye.on) * f;
   // the baked light already holds the broad corner shade, so the live contact shadows are lighter there
-  renderer.toneMappingExposure = eye.exp * eye.gain; env.skyLevel(renderer.toneMappingExposure); bloom.threshold = 1.05 / renderer.toneMappingExposure; if (gtao) gtao.blendIntensity = dayU.lmK.value > 0 ? 0.5 : 0.85; dayU.lampC.value.copy(eye.lamp).multiplyScalar(Math.max(eye.dusk, 0.08 + 0.67 * eye.on) * eye.k);
+  renderer.toneMappingExposure = eye.exp * eye.gain; env.skyLevel(renderer.toneMappingExposure); bloom.threshold = (1.05 + 0.9 * (1 - eye.dusk)) / renderer.toneMappingExposure;   // by day only lamps glow, not the sky around leaves and railings
+  if (gtao) gtao.blendIntensity = dayU.lmK.value > 0 ? 0.5 : 0.85; dayU.lampC.value.copy(eye.lamp).multiplyScalar(Math.max(eye.dusk, 0.08 + 0.67 * eye.on) * eye.k);
 }
 // recessed downlights (emissive discs) in every ceiling zone
 const spots = [];
@@ -214,7 +215,7 @@ function applyTime() {
     dayU.lmK.value = inn && !qs.has('nolm') ? 1 : 0; const sk = (0.05 + 2.75 * up) * (1 + noir * 0.35), hs = Math.hypot(d.x, d.z) || 1, sunK = 3.4 * up * 2.2;
     dayU.skyE.value.set('#ffffff').lerp(new THREE.Color('#ffd9b0'), st.golden * 0.5).lerp(new THREE.Color('#8fa4d8'), nf).multiplyScalar(sk);
     dayU.sunW.value.copy(warm).multiplyScalar(sunK * Math.max(0, (d.x * -0.766 + d.z * -0.643) / hs) * Math.cos(d.y)); dayU.sunE.value.copy(warm).multiplyScalar(sunK * Math.max(0, (d.x * 0.602 + d.z * 0.799) / hs) * Math.cos(d.y));
-    eye.lamp.set(STYLES[S.style].light).lerp(new THREE.Color('#ffffff'), 0.45); dayU.outK.value = 1 - 0.93 * nf; eye.dusk = dusk; eye.k = 3.1 + noir * 1.6; eye.noir = noir; eye.want = 1.75 + noir * 1.5;
+    eye.lamp.set(STYLES[S.style].light).lerp(new THREE.Color('#ffffff'), 0.45); dayU.outK.value = 1 - 0.93 * nf; eye.dusk = dusk; eye.k = 3.1 + noir * 1.6; eye.noir = noir; eye.want = 1.75 + noir * 2.9;
   } else dayU.lmK.value = 0;
   adapt(-1, S.mode === 'walk' || S.mode === 'tour');
   dayU.dayK.value = inn ? (1 - nf) * 0.95 : 0;
@@ -492,7 +493,7 @@ function declutterLabels() {
 // One composed view per room and layout: [x, z, yaw, pitch], standing where a photographer would (by the door, facing the
 // window). Used for the plan labels, the room list and the tour.
 const VIEWS = {
-  living: [7.6, 6.9, 1.42, -0.06], dining: [5.32, 3.88, 1.18, -0.1], kitchen: [8.9, 3.3, 1.02, -0.08], entry: [11.6, 5.5, 1.25, -0.08],
+  living: [7.6, 6.9, 1.42, -0.06], dining: [5.0, 4.12, 0.98, -0.1], kitchen: [8.9, 3.3, 1.02, -0.08], entry: [11.6, 5.5, 1.25, -0.08],
   bed1: [12, 2.86, 0.55, -0.14], bed2: [15.2, 2.88, 0.34, -0.14], bed3: [19.42, 3.8, -1.95, -0.16], mamad: [18.4, 6.95, -2.0, -0.16], master: [19.22, 2.4, -0.58, -0.14], closets: [21.2, 2.35, 1.6, -0.1],
   shower: [17.45, 1.3, 0.22, -0.16], bath: [16.3, 7.1, 0.1, -0.12], powder: [13.7, 6.0, -0.5, -0.36], service: [16.25, 9.02, 0.8, -0.34],
 };

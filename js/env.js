@@ -70,6 +70,9 @@ export function buildEnvironment(scene, sun) {
         { vec2 q = vec2(az / 0.0046, el / 0.0031), id = floor(q), f = fract(q); float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453), r2 = fract(r * 57.31), tower = fract(sin(floor(az / 0.05) * 91.7) * 4375.85);
           float lit = step(r, 0.12 + 0.22 * tower) * step(0.16, f.x) * step(f.x, 0.84) * step(0.3, f.y) * step(f.y, 0.82);
           w += lit * mix(vec3(1.0, 0.66, 0.34), vec3(0.95, 0.9, 0.82), step(0.72, r2)) * (0.25 + 0.5 * r2) * smoothstep(0.004, 0.012, el) * smoothstep(0.7, 1.0, near); }
+        // the photo's bright façades are broad patches: break them into rows of small windows, each with its own lamp
+        { vec2 q = vec2(az / 0.0034, el / 0.0026), id = floor(q), f = fract(q); float r = fract(sin(dot(id, vec2(41.3, 289.1))) * 43758.5453);
+          float low2 = 1.0 - smoothstep(0.002, 0.01, el); w *= mix(1.0, step(0.34, r) * (0.8 + 1.5 * fract(r * 31.7)) * smoothstep(0.0, 0.22, f.x) * smoothstep(1.0, 0.74, f.x) * smoothstep(0.0, 0.28, f.y) * smoothstep(1.0, 0.7, f.y), low2 * (1.0 - 0.6 * smoothstep(0.25, 0.6, -el))); w = mix(w, w * vec3(1.12, 0.88, 0.62), step(0.6, fract(r * 13.1)) * low2); }
         float on = max(night, 0.7 * (1.0 - smoothstep(0.12, 0.6, lum)));
         col = mix(col, mix(dark, haze * 0.6, low * smoothstep(0.1, 0.3, -el) * 0.85), night) + w * on * (1.0 - low * smoothstep(0.1, 0.3, -el)) * 1.5;
         gl_FragColor = vec4(col, cut);
