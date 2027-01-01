@@ -19,7 +19,9 @@ let cur = qs.get('room') in ST ? qs.get('room') : 'living', t = 1, tt = 1, hop =
 let FULL = 4096;
 const tex = new Map(), blobs = new Map(), busy = new Set(); let blank;
 const key = (s, i, w) => `${s}_${TIMES[i]}_${w}`, url = k => `assets/360/${k}.webp?v=${V}`;
-const blobOf = k => { if (!blobs.has(k)) blobs.set(k, fetch(url(k)).then(r => { if (!r.ok) throw new Error(k + ' ' + r.status); return r.blob(); }).catch(e => { blobs.delete(k); throw e; })); return blobs.get(k); };
+// a dropped connection gets three more tries before the picture is given up
+const grab = (k, n = 0) => fetch(url(k)).then(r => { if (!r.ok) throw new Error(k + ' ' + r.status); return r.blob(); }).catch(e => { if (n > 2) throw e; return new Promise(f => setTimeout(f, 500 * 2 ** n)).then(() => grab(k, n + 1)); });
+const blobOf = k => { if (!blobs.has(k)) blobs.set(k, grab(k).catch(e => { blobs.delete(k); throw e; })); return blobs.get(k); };
 async function load(k) {
   if (tex.has(k) || busy.has(k)) return; busy.add(k);
   try {
