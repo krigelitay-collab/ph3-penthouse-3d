@@ -558,6 +558,7 @@ addEventListener('pointermove', e => {
   look.yaw -= dx * 0.0022; look.pitch = THREE.MathUtils.clamp(look.pitch - dy * 0.0022, -1.35, 1.35);
 });
 addEventListener('keydown', e => {
+  if (document.body.classList.contains('pano')) return;
   keys[e.code] = true;
   if (e.target.tagName === 'INPUT') return;
   if (e.code === 'Digit1') toOrbit(); if (e.code === 'Digit2') toPlan(); if (e.code === 'Digit3') enterWalk(); if (e.code === 'Digit4') startTour(); if (e.code === 'Digit5') toTowers();
@@ -784,7 +785,7 @@ const FILM = [
 }
 
 // ---------------- UI wiring ----------------
-$('#modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ({ orbit: toOrbit, plan: toPlan, walk: () => enterWalk(), tour: startTour, towers: toTowers })[b.dataset.m](); });
+$('#modes').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ({ orbit: toOrbit, plan: toPlan, walk: () => enterWalk(), tour: startTour, towers: toTowers, pano: () => { if (S.mode === 'tour' || S.mode === 'walk') toOrbit(); window.__pano.show(); } })[b.dataset.m](); });
 $('#styles').addEventListener('click', e => { const b = e.target.closest('.card'); if (b && +b.dataset.i !== S.style) setStyle(+b.dataset.i); });
 $('#tslider').addEventListener('input', e => { S.hour = +e.target.value; S.timelapse = false; $('#tplay').classList.remove('on'); applyTime(); });
 $('#tpre').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; animateHour(presetHour(b.dataset.p)); });
@@ -840,6 +841,7 @@ function watchSpeed(raw) {
   else if (gtao && gtao.enabled) gtao.enabled = false; else perf.off = true;
 }
 function frame() {
+  if (document.body.classList.contains('pano')) { clock.getDelta(); setTimeout(() => requestAnimationFrame(frame), 120); return; }   // the 360° view is on top: rest
   const raw = clock.getDelta(), dt = Math.min(0.05, raw); elapsed += dt; watchSpeed(raw);
   if (S.flying) {
     const F = S.flying; F.t += dt / F.dur; const e = ease(Math.min(1, F.t));
@@ -910,7 +912,7 @@ function frame() {
   camera.position.set(-160, 120, 170); camera.lookAt(8, -20, 6);
   setMode('orbit');
   document.body.classList.add('ready');
-  const startMode = qs.get('mode');
+  const startMode = qs.get('mode') || window.__start;   // from the 360° screen people ask for the flat, so it opens on the flat
   if (startMode === 'walk') { camera.position.set(10, EYE, 5.8); enterWalk(); }
   else if (startMode === 'plan') toPlan();
   else if (startMode === 'tour') startTour();

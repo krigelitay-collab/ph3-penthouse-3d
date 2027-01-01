@@ -6,6 +6,7 @@
 <title>פנטהאוז PH3 · הדמיה תלת־ממדית</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a231d'/%3E%3Cpath d='M8 26V9h7v17M17 26V6h7v20' fill='none' stroke='%23c9a878' stroke-width='2.4'/%3E%3C/svg%3E">
 <meta name="claude:search" content="הדמיית תלת־ממד אינטראקטיבית של פנטהאוז 6 חדרים בקומה 22, בנויה לפי מידות תוכנית המכר. אפשר להסתובב במבט־על, לעבור לתוכנית קומה עם שמות ושטחים, ללכת בתוך הדירה עם WASD ועכבר, ולצאת לסיור וירטואלי אוטומטי. מחליפים בין שלושה סגנונות עיצוב (יפנדי, ים־תיכוני מודרני, נואר יוקרתי) ובין שעות היום, עם נוף העיר מסביב, וצופים בשני סרטים: סרט הדמיה יוקרתי של כ־50 שניות בעיצוב יפנדי, שכולו צילומי פנים של כל חדרי הדירה, וסרט הליכה קצר בעיצוב הכהה. Interactive 3D apartment walkthrough, virtual tour, floor plan viewer.">
+<link rel="preload" as="fetch" href="assets/360/living_sunset_2048.webp?v=1" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -15,6 +16,70 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0d0c0b;color:var(--ink);font:16px/1.5 Assistant,system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* opening: 360° stills */
+body.pano>*:not(#pano){display:none!important}
+#pano{position:fixed;inset:0;background:#0d0c0b;overflow:hidden;user-select:none;-webkit-user-select:none;--out:cubic-bezier(.16,1,.3,1)}
+#pano[hidden]{display:none}
+#pc{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;opacity:0;transition:opacity 1.4s ease}
+#pano.in #pc{opacity:1}#pano.grab #pc{cursor:grabbing}
+#pano .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(10,8,7,.82),rgba(10,8,7,.4) 15%,transparent 34%),linear-gradient(180deg,rgba(10,8,7,.5),transparent 17%)}
+#pano .top{position:absolute;inset-inline:36px;top:26px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#pano .top>*{pointer-events:auto}
+#pano .top strong{font:500 24px/1 'Frank Ruhl Libre',serif;opacity:0;transition:opacity .7s .25s}
+#pano.go .top strong{opacity:1}
+#pano .to3d{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:999px;font-weight:600;font-size:15px;background:rgba(16,13,11,.5);border:1px solid rgba(255,255,255,.2);transition:background .2s,border-color .2s}
+#pano .to3d:hover{background:rgba(16,13,11,.78);border-color:rgba(255,255,255,.4)}
+#pano .to3d svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+#pano .hero{position:absolute;inset-inline-start:max(36px,5vw);bottom:max(44px,7vh);max-width:min(780px,calc(100vw - 48px));transition:opacity .5s,transform .8s var(--out)}
+#pano .hero h1{font:400 clamp(58px,10.5vw,158px)/.92 'Frank Ruhl Libre',serif;letter-spacing:-.03em;margin:0 0 20px;white-space:nowrap}
+#pano .hero p{font-size:clamp(17px,1.5vw,21px);line-height:1.5;margin:0 0 26px;max-width:30em;text-wrap:balance}
+#pano .hero>*{opacity:0;transform:translateY(26px);transition:opacity 1s var(--out),transform 1.2s var(--out)}
+#pano.in .hero>*{opacity:1;transform:none}#pano.in .hero h1{transition-delay:.35s}#pano.in .hero p{transition-delay:.55s}#pano.in .hero button{transition-delay:.7s}
+#pano .enter{min-height:54px;padding:0 30px;border-radius:999px;background:var(--ink);color:#17130f;font-weight:700;font-size:17px}
+#pano .enter:hover{background:#fff}
+#pano.go .hero{opacity:0;transform:translateY(20px);pointer-events:none}
+#pano .ui{position:absolute;inset-inline:36px;bottom:26px;display:grid;grid-template-columns:1fr minmax(300px,440px) 1fr;align-items:end;gap:36px;opacity:0;transform:translateY(24px);transition:opacity .7s .25s,transform .9s .25s var(--out);pointer-events:none}
+#pano.go .ui{opacity:1;transform:none}#pano.go .ui button,#pano.go .ui input{pointer-events:auto}
+#pano .st{display:flex;gap:26px;align-items:baseline}
+#pano .st button{font:400 27px/1 'Frank Ruhl Libre',serif;padding:12px 0 9px;color:rgba(244,239,232,.72);position:relative;transition:color .25s}
+#pano .st button::after{content:"";position:absolute;inset-inline:0;bottom:0;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:right;transition:transform .6s var(--out)}
+#pano .st button:hover,#pano .st button.on{color:#fff}#pano .st button.on::after{transform:none}
+#pano .tl{display:flex;align-items:end;gap:14px}
+#pano .tk{flex:1}
+#pano .lb{display:flex;justify-content:space-between}
+#pano .lb button{min-width:52px;padding:8px 0 4px;font-size:15px;font-weight:600;color:rgba(244,239,232,.72);transition:color .25s}
+#pano .lb button:first-child{text-align:start}#pano .lb button:last-child{text-align:end}
+#pano .lb button.on,#pano .lb button:hover{color:#fff}
+#pano .tl input{--k:.5;appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:none;display:block;cursor:pointer}
+#pano .tl input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(270deg,#f7e3b5,#e98a55 50%,#4a5fa8)}
+#pano .tl input::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(270deg,#f7e3b5,#e98a55 50%,#4a5fa8)}
+#pano .tl input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8.5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 8px rgba(0,0,0,.45);transition:transform .2s}
+#pano .tl input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:0}
+#pano .tl input:active::-webkit-slider-thumb{transform:scale(1.2)}
+#pano .play{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.34);display:grid;place-items:center;flex:none}
+#pano .play:hover{background:rgba(255,255,255,.12)}#pano .play svg{width:20px;height:20px;fill:currentColor}
+#pano .play .b,#pano .play[aria-pressed=true] .a{display:none}#pano .play[aria-pressed=true] .b{display:block}
+#pano .by{margin:0;font-size:12.5px;line-height:1.4;color:rgba(244,239,232,.78);max-width:30em;justify-self:end}
+#pano .marks{position:absolute;left:0;top:0;direction:ltr;opacity:0;transition:opacity .5s}
+#pano.go .marks{opacity:1}#pano:not(.go) .marks{pointer-events:none}
+#pano .mk{position:absolute;left:0;top:0;width:0;height:0;padding:0;transition:opacity .25s}
+#pano .mk.off{opacity:0;visibility:hidden}
+#pano .mk i{position:absolute;width:84px;height:34px;left:-42px;top:-17px;border-radius:50%;border:2px solid rgba(255,255,255,.95);background:radial-gradient(closest-side,rgba(255,255,255,.42),rgba(255,255,255,.08));box-shadow:0 2px 14px rgba(0,0,0,.35);transition:transform .35s var(--out)}
+#pano .mk i::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);animation:mk 2.8s var(--out) infinite}
+@keyframes mk{from{transform:none;opacity:.9}to{transform:scale(1.55);opacity:0}}
+#pano .mk span{position:absolute;bottom:26px;left:0;transform:translateX(-50%);white-space:nowrap;padding:6px 15px 7px;border-radius:999px;background:rgba(16,13,11,.66);font-weight:600;font-size:15px;line-height:1.3}
+#pano .mk:hover i{transform:scale(1.12)}#pano .mk:hover span{background:rgba(16,13,11,.9)}
+@media (max-width:1100px){#pano .ui{grid-template-columns:auto 1fr;gap:14px 36px}#pano .by{grid-column:1/-1;justify-self:start;max-width:none}}
+@media (max-width:760px){
+  #pano .shade{background:linear-gradient(0deg,rgba(10,8,7,.9),rgba(10,8,7,.68) 24%,rgba(10,8,7,.3) 36%,transparent 52%),linear-gradient(180deg,rgba(10,8,7,.5),transparent 15%)}
+  #pano .top{inset-inline:16px;top:14px}#pano .top strong{font-size:21px}#pano .to3d{font-size:14px;padding:0 14px}
+  #pano .hero{inset-inline-start:20px;bottom:40px}#pano .hero h1{font-size:clamp(52px,17vw,76px);margin-bottom:14px}#pano .hero p{margin-bottom:20px}
+  #pano .ui{inset-inline:20px;bottom:max(14px,env(safe-area-inset-bottom));grid-template-columns:1fr;gap:8px}
+  #pano .st{justify-content:space-between;gap:0}#pano .st button{font-size:25px;padding:12px 4px 8px}
+  #pano .by{font-size:11.5px;line-height:1.35}
+}
+@media (max-height:480px){#pano .top{top:10px}#pano .ui{bottom:10px;grid-template-columns:auto 1fr;gap:4px 28px}#pano .by{display:none}#pano .st{gap:18px}#pano .st button{font-size:23px}#pano .hero{bottom:18px}#pano .hero h1{font-size:56px;margin-bottom:8px}#pano .hero p{margin-bottom:12px;font-size:15px}#pano .enter{min-height:46px}}
+@media (prefers-reduced-motion:reduce){#pano .mk i::after{display:none}}
 #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .labels{position:fixed;inset:0;z-index:1;direction:ltr}
 .labels>*{left:0;top:0}
@@ -237,7 +302,26 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
 </style>
 </head>
-<body class="" data-mode="orbit">
+<body class="pano" data-mode="orbit">
+<main id="pano" aria-label="סיור 360 מעלות בדירה">
+  <canvas id="pc" aria-label="תמונת 360 מעלות של הדירה. גרירה או מקשי החצים מסובבים את המבט"></canvas>
+  <div class="shade"></div>
+  <div class="marks"></div>
+  <header class="top"><strong>פנטהאוז PH3</strong><button class="to3d">הדירה המלאה בתלת־ממד<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button></header>
+  <section class="hero">
+    <h1>פנטהאוז PH3</h1>
+    <p>שישה חדרים בקומה 22 ומרפסת של 83 מ״ר, עם קו הרקיע של תל אביב ממערב.</p>
+    <button class="enter">להיכנס לסלון</button>
+  </section>
+  <div class="ui">
+    <nav class="st" aria-label="מעבר בין חלקי הדירה"><button data-st="living">סלון</button><button data-st="kitchen">מטבח</button><button data-st="terrace">מרפסת</button></nav>
+    <div class="tl" role="group" aria-label="שעה ביום">
+      <button class="play" aria-pressed="false" aria-label="מיום ללילה, ניגון אוטומטי"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M8 5l11 7-11 7z"/><path class="b" d="M8 5h3v14H8zM14 5h3v14h-3z"/></svg></button>
+      <div class="tk"><div class="lb"><button data-tm="0">יום</button><button data-tm="1">שקיעה</button><button data-tm="2">לילה</button></div><input type="range" min="0" max="2" step="0.01" value="1" aria-label="שעה ביום"></div>
+    </div>
+    <p class="by">הדמיה עצמאית לפי מידות תוכנית המכר. הריהוט, החומרים והנוף להמחשה בלבד. לא חומר רשמי של היזם.</p>
+  </div>
+</main>
 <div id="loader"><div class="in"><h2>פנטהאוז PH3</h2><p>בונה את הדירה לפי התוכנית</p><div id="loadbar"><i></i></div><div id="loadtxt">טוען…</div></div></div>
 <canvas id="c" aria-label="הדמיית תלת־ממד של הדירה"></canvas>
 
@@ -294,6 +378,7 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
 </div>
 
 <nav id="modes" class="glass" aria-label="מצב תצוגה">
+  <button data-m="pano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="10" ry="4.6"/><path d="M7 21l-3-3.6M12 3v18" opacity="0"/><path d="M9 8.6c1 4 1 4 0 6.8M15 8.6c-1 4-1 4 0 6.8"/></svg><span>360°</span></button>
   <button data-m="orbit" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>מבט־על</span></button>
   <button data-m="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 11h8V3M11 21v-6h10"/></svg><span>תוכנית</span></button>
   <button data-m="walk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="13" cy="4" r="2"/><path d="M10 21l2-6 3 3v3M8 12l3-4 4 2 2 3M12 15l-1-5"/></svg><span>הליכה</span></button>
@@ -335,6 +420,6 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/pano.js"></script>
 </body>
 </html>
