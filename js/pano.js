@@ -5,11 +5,24 @@ const DIRECT = ['shot', 'rec', 'mode', 'style', 'layout', 't', 'low', 'nolm', '3
 const TOUCH = matchMedia('(pointer: coarse)').matches, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V = 1, TIMES = ['day', 'sunset', 'night'], R = Math.PI / 180;
 // plan metres, x right, z towards the terrace; yaw as in the model: 0 looks up the plan, positive turns left
+// go: [room, x, z, yaw on arrival, height of the marker when it sits on a near door instead of the floor]
+// one: an inner room without a window has a single picture for every hour; glow: the sunset tint on the western sky
 const ST = {
-  living: { name: 'סלון', at: [3.35, 4.75, 1.5], yaw: -128, pitch: -6, go: [['kitchen', 8.1, 4.05, 84], ['terrace', 2.1, 7.6, 142]], fire: [6.25, 7.84, .668, 1.1, .155] },
-  kitchen: { name: 'מטבח', at: [8.1, 4.05, 1.55], yaw: 84, pitch: -7, go: [['living', 4.4, 4.5, 100]], fire: [6.25, 7.84, .742, 1.06, .075] },
-  terrace: { name: 'מרפסת', at: [-1.45, 9.35, 1.55], yaw: 142, pitch: -7, go: [['living', 1.9, 8.75, -104]], fire: [-3.05, 12.0, .5, .33, .2] },
+  living: { name: 'סלון', ids: ['living', 'dining'], at: [3.35, 4.75, 1.5], yaw: -128, pitch: -6, glow: 1, big: 8192, go: [['kitchen', 8.1, 4.05, 84], ['terrace', 2.1, 7.6, 142], ['entry', 8.9, 5.0, -40, .02]], fire: [6.25, 7.84, .668, 1.1, .155] },
+  kitchen: { name: 'מטבח', ids: ['kitchen'], at: [8.1, 4.05, 1.55], yaw: 84, pitch: -7, glow: 1, big: 8192, go: [['living', 4.4, 4.5, 100], ['entry', 10.2, 4.8, -60]], fire: [6.25, 7.84, .742, 1.06, .075] },
+  terrace: { name: 'מרפסת', ids: ['terrace'], at: [-1.45, 9.35, 1.55], yaw: 142, pitch: -7, glow: 1, big: 8192, go: [['living', 1.9, 8.75, -104]], fire: [-3.05, 12.0, .5, .33, .2] },
+  entry: { name: 'כניסה', ids: ['entry'], at: [10.9, 4.9, 1.55], yaw: 52, pitch: -4, glow: 1, go: [['living', 6.6, 5.3, 100, .02], ['kitchen', 6.9, 3.7, 84, .02], ['bed1', 12.0, 3.37, 34, 1.15], ['hall', 13.9, 3.9, -84]] },
+  hall: { name: 'מסדרון', ids: ['corridor'], at: [17.45, 3.95, 1.55], yaw: 84, pitch: -5, go: [['entry', 12.2, 3.85, 80, .02], ['powder', 14.13, 4.36, -95, 1.45], ['bed2', 15.22, 3.37, 48, 1.15], ['bath', 16.07, 4.3, 30, 1.15], ['master', 17.2, 3.37, 52, 1.25], ['bed3', 18.87, 3.85, -136, 1.15], ['mamad', 18.35, 6.0, -128]] },
+  master: { name: 'סוויטת הורים', ids: ['master'], at: [21.15, 2.0, 1.5], yaw: 52, pitch: -7, go: [['shower', 17.3, 1.75, -62], ['hall', 17.2, 2.95, 84]] },
+  bed1: { name: 'חדר ילדים', ids: ['bed1'], at: [11.55, 2.45, 1.45], yaw: 34, pitch: -8, go: [['entry', 12.0, 3.25, 60, 1.15]] },
+  bed2: { name: 'חדר נוער', ids: ['bed2'], at: [14.95, 2.35, 1.5], yaw: 48, pitch: -8, go: [['hall', 15.22, 3.25, 84, 1.15]] },
+  bed3: { name: 'חדר אורחים', ids: ['bed3'], at: [19.9, 3.95, 1.5], yaw: -136, pitch: -8, go: [['hall', 18.99, 3.85, 84, 1.15]] },
+  mamad: { name: 'חדר עבודה', note: 'ממ״ד', ids: ['mamad'], at: [19.3, 7.3, 1.5], yaw: -128, pitch: -8, go: [['hall', 18.35, 6.54, 84, 1.15]] },
+  shower: { name: 'מקלחת הורים', ids: ['shower'], at: [17.5, .62, 1.5], yaw: -62, pitch: -7, go: [['master', 17.16, 1.55, 52, 1.15]] },
+  bath: { name: 'חדר רחצה', ids: ['bath'], at: [16.1, 6.75, 1.5], yaw: 30, pitch: -14, one: 1, go: [['hall', 16.07, 4.75, 84]] },
+  powder: { name: 'שירותי אורחים', ids: ['powder'], at: [13.95, 5.15, 1.5], yaw: -95, pitch: -12, one: 1, go: [['hall', 14.13, 4.42, -84, 1.15]] },
 };
+const GROUPS = [['אירוח', ['living', 'kitchen', 'terrace', 'entry', 'hall']], ['שינה ועבודה', ['master', 'bed1', 'bed2', 'bed3', 'mamad']], ['רחצה', ['shower', 'bath', 'powder']]];
 const root = $('#pano'), cv = $('#pc');
 let gl, prog, U = {}, started = false, dirty = true, raf = 0;
 const cam = { yaw: -128 * R, pitch: -6 * R, fov: 0, vy: 0, vp: 0 };
@@ -18,7 +31,7 @@ let cur = qs.get('room') in ST ? qs.get('room') : 'living', t = 1, tt = 1, hop =
 // ---------- textures ----------
 let FULL = 4096;
 const tex = new Map(), blobs = new Map(), busy = new Set(); let blank;
-const key = (s, i, w) => `${s}_${TIMES[i]}_${w}`, url = k => `assets/360/${k}.webp?v=${V}`;
+const key = (s, i, w) => `${s}_${TIMES[ST[s].one ? 2 : i]}_${w === 8192 ? ST[s].big || 6144 : w}`, large = k => !k.endsWith('_2048'), url = k => `assets/360/${k}.webp?v=${V}`;
 // a dropped connection gets three more tries before the picture is given up
 const grab = (k, n = 0) => fetch(url(k)).then(r => { if (!r.ok) throw new Error(k + ' ' + r.status); return r.blob(); }).catch(e => { if (n > 2) throw e; return new Promise(f => setTimeout(f, 500 * 2 ** n)).then(() => grab(k, n + 1)); });
 const blobOf = k => { if (!blobs.has(k)) blobs.set(k, grab(k).catch(e => { blobs.delete(k); throw e; })); return blobs.get(k); };
@@ -35,6 +48,7 @@ async function load(k) {
 function setTex() { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
 const best = (s, i) => { const e = tex.get(key(s, i, FULL)) || tex.get(key(s, i, 2048)); if (e) e.n = performance.now(); return e; };
 let running = false;
+const near = s => ST[s].go.map(g => g[0]);
 // one file at a time, nearest need first; looked up again after each file because the visitor may have moved on
 async function feed() {
   if (running) return; running = true;
@@ -43,15 +57,18 @@ async function feed() {
     const list = [key(s, n, 2048), key(s, n, FULL), ...rest.map(i => key(s, i, 2048)), ...rest.map(i => key(s, i, FULL))];
     const k = list.find(k => !tex.has(k) && !load.bad?.has(k));
     if (k && root.isConnected && open) { await load(k); if (!tex.has(k)) (load.bad ??= new Set()).add(k); continue; }
-    const far = Object.keys(ST).filter(o => o !== s).flatMap(o => [key(o, n, 2048), key(o, n, FULL)]).find(k => !tex.has(k) && !blobs.has(k) && !load.bad?.has(k));   // kept compressed until someone goes there
-    if (far && open) { await (far.endsWith('2048') ? load(far) : blobOf(far).catch(() => (load.bad ??= new Set()).add(far))); if (far.endsWith('2048') && !tex.has(far)) (load.bad ??= new Set()).add(far); continue; }
+    // then the rooms one step away: small ones ready to draw, large ones kept compressed until someone goes there
+    const by = near(s), far = open && [...by.map(o => key(o, n, 2048)), ...by.slice(0, TOUCH ? 2 : 3).map(o => key(o, n, FULL))].find(k => !tex.has(k) && !(large(k) && blobs.has(k)) && !load.bad?.has(k));
+    if (far) { await (far.endsWith('2048') ? load(far) : blobOf(far).catch(() => (load.bad ??= new Set()).add(far))); if (far.endsWith('2048') && !tex.has(far)) (load.bad ??= new Set()).add(far); continue; }
     break;
   }
   running = false; trim();
 }
-function trim() {   // full-size images are heavy on the graphics card: only the room you are in keeps them
-  const s = hop ? hop.to : cur;
-  for (const [k, e] of tex) if (k.endsWith('_' + FULL) && !k.startsWith(s + '_') && !(hop && k.startsWith(cur + '_'))) { gl.deleteTexture(e.x); tex.delete(k); }
+function trim() {   // full-size images are heavy on the graphics card: only the room you are in keeps them, and small ones go when many pile up
+  const s = hop ? hop.to : cur, mine = k => k.startsWith(s + '_') || (hop && k.startsWith(cur + '_')), drop = k => { gl.deleteTexture(tex.get(k).x); tex.delete(k); };
+  for (const k of [...tex.keys()]) if (large(k) && !mine(k)) drop(k);
+  const by = near(s), old = [...tex].filter(([k]) => !mine(k) && !by.includes(k.split('_')[0])).sort((a, b) => a[1].n - b[1].n);
+  while (tex.size > (TOUCH ? 14 : 26) && old.length) drop(old.shift()[0]);
 }
 
 // ---------- picture ----------
@@ -108,7 +125,7 @@ function initGL() {
 function size() { const d = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); dirty = true; }
 const baseFov = () => { const a = innerWidth / innerHeight; return (a > 1 ? 64 : 64 + 18 * Math.min(1, (1 - a) * 2)) * R; };
 const basis = (y, p) => { const s = Math.sin(y), c = Math.cos(y), sp = Math.sin(p), cp = Math.cos(p); return { f: [-s * cp, sp, -c * cp], r: [c, 0, -s], u: [s * sp, cp, c * sp] }; };
-const fireOf = s => { const [x, z, y, w, h] = ST[s].fire, [ax, az, ay] = ST[s].at, dx = x - ax, dz = z - az, d = Math.hypot(dx, dz), a = s === 'terrace' ? [dz / d, -dx / d] : [1, 0]; return [[dx, y - ay, dz], [...a, w, h]]; };   // a wall fire lies along x, the bowl always faces you
+const fireOf = s => { if (!ST[s].fire) return [[0, 0, 1], [1, 0, 0, 0]]; const [x, z, y, w, h] = ST[s].fire, [ax, az, ay] = ST[s].at, dx = x - ax, dz = z - az, d = Math.hypot(dx, dz), a = s === 'terrace' ? [dz / d, -dx / d] : [1, 0]; return [[dx, y - ay, dz], [...a, w, h]]; };   // a wall fire lies along x, the bowl always faces you
 const GRADE = [[1.03, 1.03, 1.02, 1], [1.08, 1.17, 1.16, .88], [1.06, 1.06, 1.04, .97]];   // day, sunset, night: gain and saturation
 const LIFT = [.95, .3, .12];
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -131,16 +148,17 @@ function frame(now) {
   else t += (tt - t) * (1 - Math.exp(-dt * 6)); if (Math.abs(tt - t) < .002) t = tt;
   const B = basis(cam.yaw, cam.pitch); let m1 = 0, mz = 0, f0 = cam.fov, B0 = B;
   if (hop) {
+    if (!hop.ready && load.bad?.has(key(hop.to, Math.round(t), 2048)) && !best(hop.to, Math.round(t))) { load.bad = null; hop = null; spots(); return place(B); }   // the picture would not come: stay here
     hop.k += dt / (CALM ? .35 : 1.25); const k = Math.min(1, hop.k), e = ease(k);
-    if (!hop.ready && k > .35) { if (best(hop.to, Math.round(t))) hop.ready = true; else hop.k = .35; }   // wait for the picture rather than fade to nothing
+    if (!hop.ready && k > .35) { if (best(hop.to, Math.round(t))) { hop.ready = true; tabs(); } else hop.k = .35; }   // wait for the picture rather than fade to nothing
     cam.yaw = hop.y0 + hop.dy * Math.min(1, e * 1.6); cam.pitch = hop.p0 + (hop.p1 - hop.p0) * e; B0 = basis(cam.yaw, cam.pitch);
     f0 = cam.fov * (CALM ? 1 : 1 - .42 * e); const B1 = basis(hop.y1 + (CALM ? 0 : (1 - e) * .12), hop.p1);
     m1 = layer(1, hop.to, cam.fov * (CALM ? 1 : 1.22 - .22 * e), B1); mz = Math.max(0, Math.min(1, (k - .38) / .42)); mz = mz * mz * (3 - 2 * mz);
   }
   const m0 = layer(0, cur, f0, B0);
-  gl.viewport(0, 0, cv.width, cv.height); gl.uniform4f(U.m, m0, m1, mz, 0); { const i = Math.min(1, Math.floor(t)), k = t - i; gl.uniform1f(U.lift, LIFT[i] + (LIFT[i + 1] - LIFT[i]) * k); gl.uniform4fv(U.grade, GRADE[i].map((v, j) => v + (GRADE[i + 1][j] - v) * k)); } gl.uniform1f(U.time, now / 1000 % 1000); gl.uniform1f(U.glow, Math.max(0, 1 - Math.abs(t - 1) * 1.6)); gl.uniform1f(U.dim, root.classList.contains('in') ? 1 : .0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.viewport(0, 0, cv.width, cv.height); gl.uniform4f(U.m, m0, m1, mz, 0); { const hr = s => ST[s].one ? 2 : t, h = hop ? hr(cur) + (hr(hop.to) - hr(cur)) * mz : hr(cur), i = Math.min(1, Math.floor(h)), k = h - i; gl.uniform1f(U.lift, LIFT[i] + (LIFT[i + 1] - LIFT[i]) * k); gl.uniform4fv(U.grade, GRADE[i].map((v, j) => v + (GRADE[i + 1][j] - v) * k)); } gl.uniform1f(U.time, now / 1000 % 1000); gl.uniform1f(U.glow, (ST[hop && mz > .5 ? hop.to : cur].glow || 0) * Math.max(0, 1 - Math.abs(t - 1) * 1.6) * (hop ? Math.abs(1 - 2 * mz) : 1)); gl.uniform1f(U.dim, root.classList.contains('in') ? 1 : .0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (hop && hop.k >= 1) { cam.yaw = hop.y1; cam.pitch = hop.p1; cur = hop.to; hop = null; spots(); trim(); feed(); }
-  place(B);
+  place(B); if (sheet) me();
 }
 // ---------- moving between rooms ----------
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -155,19 +173,38 @@ let marks, slider, driftIn = 1, drag = null, held = null, open = false;
 function spots() {
   const a = ST[cur].at;
   marks.replaceChildren(...ST[cur].go.map(g => {
-    const b = document.createElement('button'); b.className = 'mk'; b.innerHTML = `<i></i><span>${ST[g[0]].name}</span>`; b.setAttribute('aria-label', 'מעבר אל ה' + ST[g[0]].name);
-    const dx = g[1] - a[0], dz = g[2] - a[1], far = Math.hypot(dx, dz), q = Math.min(1, 3.1 / far); b._d = [dx * q, -a[2] + .02, dz * q]; b.onpointerenter = b.onfocus = () => { drift = false; }; b.onclick = () => go(g[0], g); return b;
+    const b = document.createElement('button'); b.className = g[4] > .5 ? 'mk door' : 'mk'; b.innerHTML = `<i></i><span>${ST[g[0]].name}</span>`; b.setAttribute('aria-label', 'מעבר: ' + ST[g[0]].name);
+    const dx = g[1] - a[0], dz = g[2] - a[1], far = Math.hypot(dx, dz), q = g[4] ? 1 : Math.min(1, 3.1 / far); b._d = [dx * q, (g[4] || .02) - a[2], dz * q]; b.onpointerenter = b.onfocus = () => { drift = false; }; b.onclick = () => go(g[0], g); return b;
   }));
   tabs();
 }
 function place(b) {
-  const th = Math.tan(cam.fov / 2), w = innerWidth, h = innerHeight;
+  const th = Math.tan(cam.fov / 2), w = innerWidth, h = innerHeight, low = h - (w < 760 ? 215 : 120);   // a floor marker just under the bar rests on top of it
   for (const e of marks.children) {
-    const d = e._d, z = d[0] * b.f[0] + d[1] * b.f[1] + d[2] * b.f[2], x = (d[0] * b.r[0] + d[2] * b.r[2]) / z / th, y = (d[0] * b.u[0] + d[1] * b.u[1] + d[2] * b.u[2]) / z / th, px = w / 2 + x * h / 2, py = h / 2 - y * h / 2, ok = z > .2 && px > 20 && px < w - 20 && py > 60 && py < h - (w < 760 ? 190 : 120);
+    const d = e._d, z = d[0] * b.f[0] + d[1] * b.f[1] + d[2] * b.f[2], x = (d[0] * b.r[0] + d[2] * b.r[2]) / z / th, y = (d[0] * b.u[0] + d[1] * b.u[1] + d[2] * b.u[2]) / z / th, px = w / 2 + x * h / 2, y0 = h / 2 - y * h / 2, py = y0 > low && y0 < low + 150 ? low : y0, ok = z > .2 && px > 20 && px < w - 20 && py > 60 && py <= low;
     e.classList.toggle('off', !ok); e.tabIndex = ok ? 0 : -1; if (ok) e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
   }
 }
-const tabs = () => { const s = hop ? hop.to : cur; root.querySelectorAll('[data-st]').forEach(b => { const on = b.dataset.st === s; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); };
+let P = null, sheet = false, shown = '';
+const tabs = () => {
+  const s = hop?.ready ? hop.to : cur, S = ST[s], box = root.querySelector('.now'), rs = P ? S.ids.map(id => P.rooms.find(r => r.id === id)) : [], m = rs[0];
+  if (shown !== s) { shown = s; box.firstElementChild.textContent = S.name; }
+  box.lastElementChild.textContent = !m ? '' : [S.note, /^\d/.test(m.dims) && !m.dims.includes('·') ? m.dims + ' מ׳' : '', m.area ? m.area + ' מ״ר' : ''].filter(Boolean).join(' · ');
+  root.querySelector('.tl').classList.toggle('mute', !!S.one); root.querySelector('.tl').inert = !!S.one;
+  root.querySelectorAll('[data-st]').forEach(b => { const on = b.dataset.st === s; b.classList.toggle('on', on); if (b.tagName === 'BUTTON') b.setAttribute('aria-current', on ? 'true' : 'false'); });
+};
+async function plan() {   // the drawing comes from the same numbers the model is built from
+  if (P) return; const m = await import('./plan.js'); if (P) return; P = m;
+  const rc = id => P.rooms.find(r => r.id === id).rects.map(([a, b, c, d]) => `M${a} ${b}H${c}V${d}H${a}Z`).join(''), shape = (d, at) => `<g${at}><path class="e" d="${d}"/><path class="f" d="${d}"/></g>`;
+  root.querySelector('.map').innerHTML = `<svg viewBox="-5.7 -.8 28.1 16" aria-hidden="true">${shape(rc('service') + rc('laundry'), ' class="no"')}${Object.entries(ST).map(([k, v]) => shape(v.ids.map(rc).join(''), ` data-st="${k}"`)).join('')}${Object.values(ST).map(v => `<circle cx="${v.at[0]}" cy="${v.at[1]}" r=".17"/>`).join('')}<g class="me"><path d="M0 0L-1.5 -2.7A3.1 3.1 0 0 1 1.5 -2.7Z"/><circle r=".34"/></g></svg>`;
+  root.querySelector('.ls').innerHTML = GROUPS.map(([h, l]) => `<div><h3>${h}</h3>${l.map(k => `<button data-st="${k}">${ST[k].name}</button>`).join('')}</div>`).join('');
+  tabs();
+}
+function me() { const a = ST[hop && hop.k > .5 ? hop.to : cur].at; root.querySelector('.me')?.setAttribute('transform', `translate(${a[0]} ${a[1]}) rotate(${(-cam.yaw / R).toFixed(1)})`); }
+async function rooms(on, back) {
+  await plan(); sheet = on; root.classList.toggle('pick', on); const b = root.querySelector('.all'), p = root.querySelector('.sheet'); b.setAttribute('aria-expanded', on); p.inert = !on;
+  if (on) { me(); (p.querySelector('button.on') || p.querySelector('button')).focus({ preventScroll: true }); } else if (back) b.focus({ preventScroll: true });
+}
 // ---------- hour ----------
 function paintTime() { const v = +slider.value; slider.style.setProperty('--k', v / 2); root.querySelectorAll('[data-tm]').forEach(b => { const on = Math.round(v) === +b.dataset.tm; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); slider.setAttribute('aria-valuetext', ['יום', 'שקיעה', 'לילה'][Math.round(v)]); }
 function setTime(v) { stopPlay(); tt = v; slider.value = v; paintTime(); feed(); }
@@ -177,12 +214,14 @@ function play() { if (playing) return stopPlay(); if (tt > 1.9) { tt = t = 0; } 
 function enter() { if (started) return; started = true; root.classList.add('go'); zoom = 1; root.querySelector('.ui').inert = false; root.querySelector('.hero').inert = true; }
 function wire() {
   marks = root.querySelector('.marks'); slider = root.querySelector('.tl input');
-  root.querySelector('.ui').inert = true;
-  root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.st) go(b.dataset.st); else if (b.dataset.tm) setTime(+b.dataset.tm); else if (b.matches('.play')) play(); else if (b.matches('.enter')) enter(); else if (b.matches('.to3d')) { window.__start = 'orbit'; model(); } });
+  root.querySelector('.ui').inert = true; root.querySelector('.sheet').inert = true; (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => plan().catch(() => { }));
+  root.addEventListener('click', e => { const b = e.target.closest('button,[data-st]'); if (!b) return; if (b.dataset.st) { go(b.dataset.st); if (innerWidth < 1100 || innerHeight < 620) rooms(false, true); } else if (b.matches('.all')) rooms(!sheet, true); else if (b.matches('.shut')) rooms(false, true); else if (b.dataset.tm) setTime(+b.dataset.tm); else if (b.matches('.play')) play(); else if (b.matches('.enter')) enter(); else if (b.matches('.to3d')) { window.__start = 'orbit'; model(); } });
   slider.addEventListener('input', () => { stopPlay(); tt = t = +slider.value; paintTime(); feed(); });
   slider.addEventListener('change', () => { const n = Math.round(tt); if (Math.abs(tt - n) < .14) setTime(n); });
+  root.querySelector('.sheet').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const k = e.target.closest('[data-st]')?.dataset.st; root.querySelectorAll('.sheet [data-st]').forEach(b => b.classList.toggle('hv', b.dataset.st === k)); });
+  root.querySelector('.sheet').addEventListener('pointerleave', () => root.querySelectorAll('.hv').forEach(b => b.classList.remove('hv')));
   const pts = new Map(); let pinch = 0;
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, n: performance.now() }; drift = false; cam.vy = cam.vp = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) * zoom; } root.classList.add('grab'); });
+  cv.addEventListener('pointerdown', e => { if (sheet && innerWidth < 1100) rooms(false); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY, n: performance.now() }; drift = false; cam.vy = cam.vp = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) * zoom; } root.classList.add('grab'); });
   cv.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
     if (pts.size === 2) { const [a, b] = [...pts.values()]; zoom = Math.max(.45, Math.min(1.25, pinch / Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))); return; }
@@ -193,7 +232,7 @@ function wire() {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); enter(); zoom = Math.max(.45, Math.min(1.25, zoom * Math.exp(e.deltaY * .0012))); }, { passive: false });
   const K = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }, down = new Set(), sum = () => { held = down.size ? [...down].reduce((a, k) => [a[0] + K[k][0], a[1] + K[k][1]], [0, 0]) : null; };
-  addEventListener('keydown', e => { if (!open || e.metaKey || e.ctrlKey || e.altKey) return; if (K[e.key] && e.target !== slider) { e.preventDefault(); enter(); drift = false; down.add(e.key); sum(); } else if (e.key === '+' || e.key === '=') zoom = Math.max(.45, zoom * .88); else if (e.key === '-') zoom = Math.min(1.25, zoom * 1.14); });
+  addEventListener('keydown', e => { if (!open || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && sheet) return rooms(false, true); if (K[e.key] && e.target !== slider) { e.preventDefault(); enter(); drift = false; down.add(e.key); sum(); } else if (e.key === '+' || e.key === '=') zoom = Math.max(.45, zoom * .88); else if (e.key === '-') zoom = Math.min(1.25, zoom * 1.14); });
   addEventListener('keyup', e => { down.delete(e.key); sum(); }); addEventListener('blur', () => { down.clear(); held = null; });
   addEventListener('resize', () => open && size());
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; cancelAnimationFrame(raf); });
@@ -203,7 +242,7 @@ function wire() {
 let loaded3d = false;
 function model() {
   open = false; cancelAnimationFrame(raf); stopPlay(); document.body.classList.remove('pano'); root.hidden = true;
-  if (gl) { for (const [k, e] of tex) if (k.endsWith('_' + FULL)) { gl.deleteTexture(e.x); tex.delete(k); } gl.finish(); }
+  if (gl) { for (const [k, e] of tex) if (large(k)) { gl.deleteTexture(e.x); tex.delete(k); } gl.finish(); }
   if (!loaded3d) { loaded3d = true; import('./main.js').catch(e => { console.error(e); $('#loadtxt').textContent = 'הטעינה נכשלה. כדאי לרענן את הדף.'; }); }
 }
 async function show() {
@@ -214,5 +253,5 @@ async function show() {
   const n0 = performance.now(); while (!best(cur, Math.round(t)) && performance.now() - n0 < 20000) await new Promise(f => setTimeout(f, 60));
   root.classList.add('in');
 }
-window.__pano = { show, model, go, setTime, cam, get state() { return { cur, t, tt, hop: !!hop, FULL, tex: [...tex.keys()], open }; }, still: (s, time, yaw, pitch, z = 1) => { enter(); drift = false; cur = s; hop = null; t = tt = time; slider.value = time; paintTime(); cam.yaw = yaw * R; cam.pitch = pitch * R; cam.vy = cam.vp = 0; zoom = z; cam.fov = baseFov() * z; spots(); feed(); } };
+window.__pano = { show, model, go, setTime, cam, get rooms() { return Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v.go.map(g => [g[0], Math.atan2(-(g[1] - v.at[0]), -(g[2] - v.at[1])) / R])])); }, get state() { return { cur, t, tt, hop: !!hop, FULL, tex: [...tex.keys()], open }; }, still: (s, time, yaw, pitch, z = 1) => { enter(); drift = false; cur = s; hop = null; t = tt = time; slider.value = time; paintTime(); cam.yaw = yaw * R; cam.pitch = pitch * R; cam.vy = cam.vp = 0; zoom = z; cam.fov = baseFov() * z; spots(); feed(); } };
 if (DIRECT) model(); else show().catch(e => { console.error(e); model(); });

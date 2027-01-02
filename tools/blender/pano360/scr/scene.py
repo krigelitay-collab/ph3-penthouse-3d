@@ -3,7 +3,8 @@ from lib import *
 MODE=os.environ.get('MODE','night'); NIGHT=MODE=='night'; DAY=MODE=='day'
 bpy.ops.wm.read_factory_settings(use_empty=True); random.seed(4)
 P=json.load(open('plan.json')); H=2.95; DC=2.80
-K=1.0 if NIGHT else (.5 if DAY else .55)       # lamps are on in the evening too, a little lower
+ROOM=os.environ.get('ROOM','')   # a room of the private wing, or '' for the public space
+K=1.0 if NIGHT else (((.8 if DAY else .95)*{'bed3':2.1,'mamad':1.9}.get(ROOM,1)) if ROOM not in('','entry','hall') else ((1.15 if DAY else 1.2) if ROOM=='hall' else (.5 if DAY else .55)))       # lamps are on in the evening too, a little lower
 # ---------- materials
 LIME=stone('lime',('#b9a88f','#c8b99f','#d3c6ae'),('#a08d72','#e0d5c0'),tile=(1.2,1.2,'xy'),rough=(.13,.26),scale=.9,grout='#9c8c74',vmix=(.35,.35))
 LIMEWX=stone('limewx',('#bfae94','#ccbda3','#d8cbb4'),('#a59376','#e5dbc8'),tile=(1.45,.72,'xz'),rough=(.45,.62),scale=.8,grout='#8d7d66',vmix=(.4,.35))
@@ -14,7 +15,7 @@ TRAV=stone('trav',('#b39c7f','#c4af92','#d5c3a8'),('#927a5c','#e3d5bd'),rough=(.
 WAL=pbr('walnut','walnut_veneer',1.6,tint='#eccbab',sat=.88,val=.95,gamma=1.15,rough=(.22,.52),coat=.12)
 WALH=pbr('walnuth','walnut_veneer',1.6,rot=(0,math.pi/2,0),tint='#eccbab',sat=.88,val=.95,gamma=1.15,rough=(.22,.50),coat=.15)
 WALT=pbr('walnutt','walnut_veneer_02',1.4,tint='#eecdac',sat=.88,val=1.0,gamma=1.12,rough=(.18,.42),coat=.25)
-PLAS=pbr('plaster','plastered_wall',2.2,tint='#fff2e0',sat=.35,val=1.45,rough=(.7,.95))
+PLAS=pbr('plaster','plastered_wall',2.2,tint='#fff2e0',sat=.35,val=1.45,rough=(.7,.95),**({'nor':.45,'flat':0 if ROOM=='entry' else .62} if ROOM else {}))
 CEIL=plain('ceil','#efe7dc',.9,bump=(14,.05,.002)); BRZ=plain('bronzepl','#8a5f45',.38,metal=.55,bump=(9,.12,.003))
 BLK=plain('blk','#14120f',.38,metal=.6); BRASS=plain('brass','#c79a5b',.22,metal=1); DGL=plain('dglass','#050505',.06,coat=1); CHR=plain('steel','#b9b4ac',.25,metal=1)
 BOU=fabric('boucle','#e6dccb'); BOU2=fabric('boucle2','#d6c7b0'); TERR=fabric('terr','#a5532f','linen'); LIN=fabric('linen','#cdbda4','linen'); OLV=fabric('olive','#6b6747','linen'); DKF=fabric('dkf','#4a3a2e','linen')
@@ -58,6 +59,7 @@ for i,w in enumerate(P['walls']):
     if b>cur: wallbox(w,cur,b,0,H,mat)
 [box(*r,-.3,0,LIME,name='floor') for r in((-.25,2.95,1.39,8.38),(2.95,9.57,-.25,8.38),(9.57,22.34,-.75,8.38))]; box(14.6,22.3,8.38,11.5,-.3,-.01,CONC)
 [box(*r,H,H+.3,CEIL,name='roof') for r in((-.25,3.2,1.39,8.38),(2.95,9.57,-.25,8.38),(9.45,22.34,-.75,8.38))]
+SHELL={o.name for o in bpy.data.objects}
 # lowered ceiling: perimeter slot by the glass, oval over the lounge
 OC=(5.55,6.15,1.95,1.38)
 outer=[(.24,1.88),(3.44,1.88),(3.44,.24),(9.505,.24),(9.505,3.375),(18.8,3.375),(18.8,4.355),(12.99,4.355),(12.99,6.255),(7.975,6.255),(7.975,7.89),(.24,7.89)]
@@ -330,6 +332,7 @@ for i in range(6):
     o=mesh('flame2',[Vector((-w,0,.49)),Vector((w,0,.49)),Vector((w,0,.90)),Vector((-w,0,.90))],[(0,1,2,3)],FB); o.location=V(FC[0]+.05*math.sin(a*5),FC[1]+.05*math.cos(a*7),-.20); o.rotation_euler=(0,0,a)
 point(*FC,.55,26/K,.12,(1,.5,.2))
 rg=lathe([(0,0),(1.0,.014),(1.96,.014),(2.0,.007),(2.0,0)],RUG,(FC[0]+.1,FC[1],-.018),96,'rug2'); rg.scale=(.95,.95,1)
+if ROOM: exec(open(os.path.join(os.environ.get('SCR','scr'),'rooms.py')).read())
 # ---------- world
 sc=bpy.context.scene; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; N,L=w.node_tree.nodes,w.node_tree.links; N.clear(); o=N.new('ShaderNodeOutputWorld'); bg=N.new('ShaderNodeBackground'); e=N.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load(os.path.abspath(f'hdri/w_{MODE}.exr')); e.interpolation='Cubic'
 lp=N.new('ShaderNodeLightPath'); mr=N.new('ShaderNodeMapRange'); L.new(lp.outputs['Is Camera Ray'],mr.inputs[0]); amb,cam=(1.5,1.0) if NIGHT else ((3.6,.78) if DAY else (2.0,.52)); amb*=float(os.environ.get('AMB',1)); mr.inputs['To Min'].default_value=amb; mr.inputs['To Max'].default_value=cam; L.new(mr.outputs[0],bg.inputs[1]); L.new(e.outputs[0],bg.inputs[0]); L.new(bg.outputs[0],o.inputs[0])

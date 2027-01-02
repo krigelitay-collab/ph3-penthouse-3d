@@ -90,7 +90,7 @@ def teximg(N,f,non=True):
     n=N.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(os.path.join(ROOT,f),check_existing=True); n.projection='BOX'; n.projection_blend=.15
     if non: n.image.colorspace_settings.name='Non-Color'
     return n
-def pbr(name,tex,size=1.,rot=(0,0,0),tint=None,sat=1,val=1,gamma=1,rough=(0,1),nor=1.,sheen=0,coat=0,world=False):
+def pbr(name,tex,size=1.,rot=(0,0,0),tint=None,sat=1,val=1,gamma=1,rough=(0,1),nor=1.,sheen=0,coat=0,world=False,flat=0,mean='#afa79c'):
     """image material in metres, box projected"""
     m,N,L,p=newmat(name); tc=N.new('ShaderNodeTexCoord'); mp=N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(1/size,)*3; mp.inputs['Rotation'].default_value=rot
     if world: g=N.new('ShaderNodeNewGeometry'); L.new(g.outputs['Position'],mp.inputs[0])
@@ -99,6 +99,7 @@ def pbr(name,tex,size=1.,rot=(0,0,0),tint=None,sat=1,val=1,gamma=1,rough=(0,1),n
     for t in(c,r,n): L.new(mp.outputs[0],t.inputs[0])
     hs=N.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value=sat; hs.inputs['Value'].default_value=val; gm=N.new('ShaderNodeGamma'); gm.inputs[1].default_value=gamma
     L.new(c.outputs[0],gm.inputs[0]); L.new(gm.outputs[0],hs.inputs['Color']); out=hs.outputs[0]
+    if flat: fx=N.new('ShaderNodeMix'); fx.data_type='RGBA'; fx.inputs[0].default_value=flat; L.new(gm.outputs[0],fx.inputs[6]); fx.inputs[7].default_value=rgb(mean); L.new(fx.outputs[2],hs.inputs['Color'])   # quieter pattern: pulled towards its own average
     if tint: mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; L.new(out,mx.inputs[6]); mx.inputs[7].default_value=rgb(tint); out=mx.outputs[2]
     L.new(out,p.inputs['Base Color'])
     mr=N.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value=rough[0]; mr.inputs['To Max'].default_value=rough[1]; L.new(r.outputs[0],mr.inputs[0]); L.new(mr.outputs[0],p.inputs['Roughness'])
@@ -159,8 +160,8 @@ def emission(name,col,st,cam=None):
     if cam is not None: lp=N.new('ShaderNodeLightPath'); mr=N.new('ShaderNodeMapRange'); L.new(lp.outputs['Is Camera Ray'],mr.inputs[0]); mr.inputs['To Min'].default_value=st; mr.inputs['To Max'].default_value=cam; L.new(mr.outputs[0],e.inputs[1])
     return m
 def glass(name,tint=(.96,.98,.97,1),extra=.02,k=1.):
-    m=bpy.data.materials.new(name); m.use_nodes=True; N,L=m.node_tree.nodes,m.node_tree.links; N.clear(); out=N.new('ShaderNodeOutputMaterial'); mix=N.new('ShaderNodeMixShader'); tr=N.new('ShaderNodeBsdfTransparent'); gl=N.new('ShaderNodeBsdfGlossy'); fr=N.new('ShaderNodeFresnel'); fr.inputs['IOR'].default_value=1.45; tr.inputs[0].default_value=tint; gl.inputs['Roughness'].default_value=0
-    L.new(math_(N,L,'MAXIMUM',math_(N,L,'MULTIPLY',math_(N,L,'ADD',fr.outputs[0],extra),k),0.),mix.inputs[0]); L.new(tr.outputs[0],mix.inputs[1]); L.new(gl.outputs[0],mix.inputs[2]); L.new(mix.outputs[0],out.inputs[0]); return m
+    m=bpy.data.materials.new(name); m.use_nodes=True; N,L=m.node_tree.nodes,m.node_tree.links; N.clear(); out=N.new('ShaderNodeOutputMaterial'); mix=N.new('ShaderNodeMixShader'); tr=N.new('ShaderNodeBsdfTransparent'); gl=N.new('ShaderNodeBsdfGlossy'); fr=N.new('ShaderNodeFresnel'); fr.inputs['IOR'].default_value=1.45; geo=N.new('ShaderNodeNewGeometry'); tr.inputs[0].default_value=tint; gl.inputs['Roughness'].default_value=0
+    rf=math_(N,L,'MAXIMUM',math_(N,L,'MULTIPLY',math_(N,L,'ADD',fr.outputs[0],extra),k),0.); L.new(math_(N,L,'MULTIPLY',rf,math_(N,L,'SUBTRACT',1.,geo.outputs['Backfacing'])) if os.environ.get('ROOM') else rf,mix.inputs[0]); L.new(tr.outputs[0],mix.inputs[1]); L.new(gl.outputs[0],mix.inputs[2]); L.new(mix.outputs[0],out.inputs[0]); return m
 # ---------------- Poly Haven ----------------
 LIB={}
 def ph(asset,names=None):
