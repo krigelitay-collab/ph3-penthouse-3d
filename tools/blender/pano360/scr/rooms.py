@@ -8,6 +8,7 @@ MIR=plain('mirror','#e9e7e2',.015,metal=1); PORC=plain('porc','#f1eee8',.09,coat
 def cotton(name,col,sheen=.25):   # washed cotton: fine irregular weave, no regular lines that could shimmer
     m,N,L,p=newmat(name); tc=N.new('ShaderNodeTexCoord'); o=tc.outputs['Object']; n=noise(N,L,o,320,3); n2=noise(N,L,o,16,4); hs=N.new('ShaderNodeHueSaturation'); hs.inputs['Color'].default_value=rgb(col); L.new(math_(N,L,'ADD',.90,math_(N,L,'ADD',math_(N,L,'MULTIPLY',n,.10),math_(N,L,'MULTIPLY',n2,.08))),hs.inputs['Value']); L.new(hs.outputs[0],p.inputs['Base Color']); p.inputs['Roughness'].default_value=.9; p.inputs['Sheen Weight'].default_value=sheen; p.inputs['Sheen Roughness'].default_value=.45
     b=N.new('ShaderNodeBump'); b.inputs['Strength'].default_value=.25; b.inputs['Distance'].default_value=.0016; L.new(math_(N,L,'ADD',n,math_(N,L,'MULTIPLY',n2,2.)),b.inputs['Height']); L.new(b.outputs[0],p.inputs['Normal']); return m
+if STYLE: cotton=styled(cotton)
 DUV=cotton('duvet','#d3c6b3'); SHT=cotton('sheet','#ece5da'); PIL=cotton('pillowc','#ebe3d7'); SAGE=cotton('sage','#7c7f66'); CLAYF=cotton('clayf','#a87257'); SAND=cotton('sand','#b9a184'); INK=cotton('ink','#3a4046'); CARA=fabric('caramel','#9a6842'); OCH=cotton('ochre','#b08a52'); CREAMB=fabric('creamb','#e9dfcf')
 TOW=plain('towel','#e7ddcf',.95,sheen=.5,bump=(420,.55,.003)); TOWC=plain('towelc','#a9683f',.95,sheen=.5,bump=(420,.55,.003)); AMB=plain('amber','#3a1c0c',.12,coat=.8)
 def lime(name,col): return pbr(name,'plastered_wall',2.0,tint=col,sat=.25,val=1.55,rough=(.75,.95),nor=.6,flat=.5)
@@ -30,7 +31,7 @@ def rug(x0,x1,z0,z1,mat,r=.05): return slab(rrect(x0,x1,z0,z1,r),[],.008,.024,ma
 def floorp(mat,*rs): [box(*r,0,.008,mat,name='fl') for r in rs]
 def ceil(x0,x1,z0,z1,y=None,slots=''):
     """lowered ceiling with lit gaps along the named sides"""
-    y=y or DC2; g=.13; a,b,c,d=x0+(g if 'w' in slots else 0),x1-(g if 'e' in slots else 0),z0+(g if 'n' in slots else 0),z1-(g if 's' in slots else 0); box(a,b,c,d,y,y+.05,CEIL,.004,'ceil2'); q=y+.07
+    y=y or DC2; g=.13; (beams(x0+.1,x1-.1,z0,z1,y,.10,.09) if STYLE=='med' and ROOM not in('bath','shower','powder') else None); a,b,c,d=x0+(g if 'w' in slots else 0),x1-(g if 'e' in slots else 0),z0+(g if 'n' in slots else 0),z1-(g if 's' in slots else 0); box(a,b,c,d,y,y+.05,CEIL,.004,'ceil2'); q=y+.07
     if 'w' in slots: strip([(a+.03,z0+.02),(a+.03,z1-.02)],q,.008)
     if 'e' in slots: strip([(b-.03,z0+.02),(b-.03,z1-.02)],q,.008)
     if 'n' in slots: strip([(x0+.02,c+.03),(x1-.02,c+.03)],q,.008)
@@ -39,6 +40,7 @@ def ball(x,z,y,r,e=1.,top=None,stem=None):
     lathe([(0,-r)]+[(r*math.sin(t),-r*math.cos(t)) for t in [i/24*math.pi for i in range(1,24)]]+[(0,r)],OPAL,(x,z,y),48,'globe'); p=point(x,z,y,6*(r/.1)**2*e,r*1.02)
     if top: lathe([(r*.34,-.012),(r*.34,.01),(.008,.03),(.008,.05)],BRASS,(x,z,y+r*.95),32); tube([(x,z,y+r+.03),(x,z,top)],.0025,BLK); cyl(x,z,.04,top-.02,top,BRASS)
     return p
+if STYLE in('jap','med'): ball=ball_
 def dl(x,z,e=16,ang=70,y=None): down(x,z,e,ang,y or DC2)
 def wash(x,z,to,e=16,ang=60): spot(x,z,DC2-.01,to,e,ang)
 # ---------- beds
@@ -74,6 +76,7 @@ def cush1(a,b,c): return [('pillow0',.0,.17,1.18,.03,a),('pillow1',.04,.34,.98,-
 def channels(x0,x1,y0,y1,mat,p=.15,d=.085):
     n=max(1,round((x1-x0)/p)); w=(x1-x0)/n
     for i in range(n): o=soft(w-.002,d,y1-y0,.038,mat,(0,.012),(6,3,16)); o.matrix_world=T(x0+(i+.5)*w,d/2,(y0+y1)/2)
+if STYLE in('jap','med'): channels=channels_
 def nightst(x0,x1,y=.42,d=.36,mat=None): box(x0,x1,0,d,y-.2,y,mat or WAL,.006); box(x0+.008,x1-.008,d-.004,d+.004,y-.192,y-.012,mat or WAL,.002); box(x0+.03,x1-.03,d,d+.012,y-.075,y-.069,BRASS)
 def mushroom(x,z,y,s=1.):
     lathe([(.065*s,0),(.065*s,.008),(.016*s,.014),(.013*s,.20*s)],BRASS,(x,z,y),40); lathe([(.118*s,0),(.122*s,.006),(.108*s,.05*s),(.07*s,.085*s),(0,.10*s)],OPAL,(x,z,y+.165*s),48); point(x,z,y+.15*s,3.2*s,.05)

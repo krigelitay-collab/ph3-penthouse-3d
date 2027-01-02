@@ -172,3 +172,7 @@ def ph(asset,names=None):
     return LIB[asset]
 def inst(asset,name,x,z,y,rot=0,s=1,names=None,tilt=(0,0)):
     t=ph(asset,names); src=next(o for k,o in t.items() if k.startswith(name)); o=src.copy(); link(o); o.parent=None; o.hide_render=False; o.location=V(x,z,y); o.rotation_mode='XYZ'; o.rotation_euler=(tilt[0],tilt[1],rot); o.scale=(s,s,s); return o
+
+# ---------------- other interior styles
+STYLE=os.environ.get('STYLE','')
+exec(open(os.path.join(ROOT,os.environ.get('SCR','scr'),'styles.py')).read())

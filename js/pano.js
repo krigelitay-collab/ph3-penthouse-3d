@@ -22,17 +22,42 @@ const ST = {
   bath: { name: 'חדר רחצה', ids: ['bath'], at: [16.1, 6.75, 1.5], yaw: 30, pitch: -14, one: 1, go: [['hall', 16.07, 4.75, 84]] },
   powder: { name: 'שירותי אורחים', ids: ['powder'], at: [13.95, 5.15, 1.5], yaw: -95, pitch: -12, one: 1, go: [['hall', 14.13, 4.42, -84, 1.15]] },
 };
-const GROUPS = [['אירוח', ['living', 'kitchen', 'terrace', 'entry', 'hall']], ['שינה ועבודה', ['master', 'bed1', 'bed2', 'bed3', 'mamad']], ['רחצה', ['shower', 'bath', 'powder']]];
+// the proposed layout, drawn in a modern classic style; pictures in assets/360/new/
+const NEW = {
+  living: { name: 'סלון', ids: ['living', 'dining'], at: [6.24, 3.5, 1.5], yaw: 178, pitch: -6, glow: 1, go: [['kitchen', 8.6, 3.95, 8], ['piano', 3.9, 5.6, -140], ['entry', 9.0, 4.7, -70, .02]], fire: [6.24, 7.85, .37, .5, .25] },
+  piano: { name: 'פינת הפסנתר', ids: [], at: [3.05, 6.55, 1.5], yaw: -112, pitch: -6, glow: 1, go: [['living', 5.2, 4.1, -150], ['terrace', 2.1, 7.9, 142]] },
+  kitchen: { name: 'מטבח', ids: ['kitchen'], at: [9.45, 4.2, 1.55], yaw: 8, pitch: -8, go: [['living', 7.0, 4.0, 150], ['entry', 11.0, 4.7, -60, .02]] },
+  terrace: { name: 'מרפסת', ids: ['terrace'], at: [-1.45, 9.35, 1.55], yaw: 142, pitch: -7, glow: 1, go: [['piano', 1.9, 8.75, -60]], fire: [-3.05, 12.0, .5, .33, .2] },
+  entry: { name: 'כניסה', ids: ['entry'], at: [11.3, 4.75, 1.55], yaw: 84, pitch: -5, glow: 1, go: [['living', 8.3, 4.9, 100, .02], ['kitchen', 9.9, 3.9, 20], ['hall', 13.5, 3.85, -84]] },
+  hall: { name: 'מסדרון', ids: ['hall'], at: [17.45, 3.95, 1.55], yaw: 84, pitch: -5, go: [['entry', 13.4, 3.85, 84, .02], ['gshower', 14.13, 4.3, 88, 1.45], ['bed2', 15.22, 3.37, 48, 1.15], ['master', 17.2, 3.37, -40, 1.25], ['msuite', 17.95, 4.31, -128, 1.55], ['sshower', 17.95, 4.31, 74, .8]] },
+  master: { name: 'חדר הורים', ids: ['master'], at: [21.15, 2.0, 1.5], yaw: 52, pitch: -7, go: [['dress', 20.5, 3.35, -150], ['mbath', 18.5, 2.62, -50], ['hall', 17.2, 3.25, 84, 1.15]] },
+  dress: { name: 'חדר ארונות', ids: ['dress'], calm: 1, at: [20.85, 4.05, 1.5], yaw: 120, pitch: -7, go: [['master', 20.5, 3.1, 40]] },
+  mbath: { name: 'רחצה הורים', ids: ['mbath'], calm: 1, at: [17.45, 1.0, 1.5], yaw: -52, pitch: -9, go: [['master', 18.33, 2.09, 40, 1.15]] },
+  bed2: { name: 'חדר שינה', ids: ['bed2'], at: [14.95, 2.35, 1.5], yaw: 48, pitch: -8, go: [['hall', 15.22, 3.25, 84, 1.15]] },
+  msuite: { name: 'סוויטת אורחים', note: 'ממ״ד', ids: ['msuite'], calm: 1, at: [19.5, 7.08, 1.5], yaw: 120, pitch: -9, go: [['hall', 18.35, 6.54, 84, 1.5], ['sshower', 18.35, 6.54, 74, .75]] },
+  sshower: { name: 'מקלחת הסוויטה', ids: ['sshower'], at: [16.6, 5.38, 1.5], yaw: 74, pitch: -11, one: 1, go: [['msuite', 17.09, 4.93, -128, 1.45], ['hall', 17.09, 4.93, 84, .75]] },
+  gshower: { name: 'מקלחת אורחים', ids: ['gshower'], at: [14.0, 5.1, 1.5], yaw: 88, pitch: -11, one: 1, go: [['hall', 14.13, 4.42, -84, 1.15]] },
+};
+for (const [k, v] of Object.entries(NEW)) ST['n-' + k] = { ...v, p: 1, go: v.go.map(g => ['n-' + g[0], ...g.slice(1)]) };
+// which room stands where the other plan has this one
+const TWIN = { living: 'n-living', kitchen: 'n-kitchen', terrace: 'n-terrace', entry: 'n-entry', hall: 'n-hall', master: 'n-master', bed1: 'n-kitchen', bed2: 'n-bed2', bed3: 'n-dress', mamad: 'n-msuite', shower: 'n-mbath', bath: 'n-sshower', powder: 'n-gshower', 'n-piano': 'living' };
+for (const [k, v] of Object.entries(TWIN)) if (k !== 'bed1' && !(v in TWIN)) TWIN[v] = k;
+// the same rooms from the same spots in other materials; pictures in assets/360/<id>/. Only list a style once all its pictures are there
+const LOOKS = [['', 'אגוז חם']];
+const GROUPS = [[['אירוח', ['living', 'kitchen', 'terrace', 'entry', 'hall']], ['שינה ועבודה', ['master', 'bed1', 'bed2', 'bed3', 'mamad']], ['רחצה', ['shower', 'bath', 'powder']]],
+  [['אירוח', ['n-living', 'n-kitchen', 'n-piano', 'n-terrace', 'n-entry', 'n-hall']], ['שינה', ['n-master', 'n-dress', 'n-bed2', 'n-msuite']], ['רחצה', ['n-mbath', 'n-sshower', 'n-gshower']]]];
+const BY = ['הדמיה עצמאית לפי מידות תוכנית המכר. הריהוט, החומרים והנוף להמחשה בלבד. לא חומר רשמי של היזם.', 'הצעה לשינוי התוכנית, לא הדירה כפי שנמכרה. לפני ביצוע צריך בדיקה של אדריכל ומהנדס. הדמיה עצמאית, לא חומר רשמי של היזם.'];
 const root = $('#pano'), cv = $('#pc');
 let gl, prog, U = {}, started = false, dirty = true, raf = 0;
 const cam = { yaw: -128 * R, pitch: -6 * R, fov: 0, vy: 0, vp: 0 };
-let cur = qs.get('room') in ST ? qs.get('room') : 'living', t = 1, tt = 1, hop = null, drift = !CALM, playing = null, zoom = 1, last = 0;
+let cur = qs.get('room') in ST ? qs.get('room') : 'living', t = 1, tt = 1, hop = null, sty = LOOKS.some(l => l[0] && l[0] === qs.get('look')) ? qs.get('look') : '', kept = sty, drift = !CALM, playing = null, zoom = 1, last = 0;
+if (ST[cur].p) sty = '';
 cam.yaw = ST[cur].yaw * R; cam.pitch = ST[cur].pitch * R;   // a link to a room opens on that room's own view
 
 // ---------- textures ----------
 let FULL = 4096;
 const tex = new Map(), blobs = new Map(), busy = new Set(); let blank;
-const key = (s, i, w) => `${s}_${TIMES[ST[s].one ? 2 : i]}_${w === 8192 ? ST[s].big || 6144 : w}`, large = k => !k.endsWith('_2048'), url = k => `assets/360/${k}.webp?v=${V}`;
+const key = (s, i, w, y = hop ? hop.sty : sty) => `${y && !ST[s].p ? y + '/' : ''}${s}_${TIMES[ST[s].one ? 2 : i]}_${w === 8192 ? !y && ST[s].big || 6144 : w}`, roomOf = k => k.slice(k.indexOf('/') + 1).split('_')[0], lookOf = k => k.includes('/') ? k.split('/')[0] : '', large = k => !k.endsWith('_2048'), url = k => `assets/360/${k.replace(/^n-/, 'new/')}.webp?v=${V}`;
 // a dropped connection gets three more tries before the picture is given up
 const grab = (k, n = 0) => fetch(url(k)).then(r => { if (!r.ok) throw new Error(k + ' ' + r.status); return r.blob(); }).catch(e => { if (n > 2) throw e; return new Promise(f => setTimeout(f, 500 * 2 ** n)).then(() => grab(k, n + 1)); });
 const blobOf = k => { if (!blobs.has(k)) blobs.set(k, grab(k).catch(e => { blobs.delete(k); throw e; })); return blobs.get(k); };
@@ -47,7 +72,7 @@ async function load(k) {
   } catch (e) { console.warn('360', e.message); } finally { busy.delete(k); }
 }
 function setTex() { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
-const best = (s, i) => { const e = tex.get(key(s, i, FULL)) || tex.get(key(s, i, 2048)); if (e) e.n = performance.now(); return e; };
+const best = (s, i, y) => { const e = tex.get(key(s, i, FULL, y)) || tex.get(key(s, i, 2048, y)); if (e) e.n = performance.now(); return e; };
 let running = false;
 const near = s => ST[s].go.map(g => g[0]);
 // one file at a time, nearest need first; looked up again after each file because the visitor may have moved on
@@ -66,9 +91,9 @@ async function feed() {
   running = false; trim();
 }
 function trim() {   // full-size images are heavy on the graphics card: only the room you are in keeps them, and small ones go when many pile up
-  const s = hop ? hop.to : cur, mine = k => k.startsWith(s + '_') || (hop && k.startsWith(cur + '_')), drop = k => { gl.deleteTexture(tex.get(k).x); tex.delete(k); };
+  const s = hop ? hop.to : cur, mine = k => (roomOf(k) === s && lookOf(k) === (hop ? hop.sty : sty)) || (hop && roomOf(k) === cur && lookOf(k) === sty), drop = k => { gl.deleteTexture(tex.get(k).x); tex.delete(k); };
   for (const k of [...tex.keys()]) if (large(k) && !mine(k)) drop(k);
-  const by = near(s), old = [...tex].filter(([k]) => !mine(k) && !by.includes(k.split('_')[0])).sort((a, b) => a[1].n - b[1].n);
+  const by = near(s), old = [...tex].filter(([k]) => !mine(k) && !(by.includes(roomOf(k)) && lookOf(k) === (hop ? hop.sty : sty))).sort((a, b) => a[1].n - b[1].n);
   while (tex.size > (TOUCH ? 14 : 26) && old.length) drop(old.shift()[0]);
 }
 
@@ -128,10 +153,12 @@ const baseFov = () => { const a = innerWidth / innerHeight; return (a > 1 ? 64 :
 const basis = (y, p) => { const s = Math.sin(y), c = Math.cos(y), sp = Math.sin(p), cp = Math.cos(p); return { f: [-s * cp, sp, -c * cp], r: [c, 0, -s], u: [s * sp, cp, c * sp] }; };
 const fireOf = s => { if (!ST[s].fire) return [[0, 0, 1], [1, 0, 0, 0]]; const [x, z, y, w, h] = ST[s].fire, [ax, az, ay] = ST[s].at, dx = x - ax, dz = z - az, d = Math.hypot(dx, dz), a = s === 'terrace' ? [dz / d, -dx / d] : [1, 0]; return [[dx, y - ay, dz], [...a, w, h]]; };   // a wall fire lies along x, the bowl always faces you
 const GRADE = [[1.03, 1.03, 1.02, 1], [1.08, 1.17, 1.16, .88], [1.06, 1.06, 1.04, .97]];   // day, sunset, night: gain and saturation
+const SHADE = [1.10, 1.09, 1.045, .95];   // sunset in a room the low sun never reaches: nothing pink to take out
 const LIFT = [.95, .3, .12];
+const toneOf = s => { const h = ST[s].one ? 2 : t, i = Math.min(1, Math.floor(h)), k = h - i, G = ST[s].calm ? [GRADE[0], SHADE, GRADE[2]] : GRADE; return [...G[i].map((v, j) => v + (G[i + 1][j] - v) * k), LIFT[i] + (LIFT[i + 1] - LIFT[i]) * k]; };
 const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-function layer(n, s, fov, b) {
-  const i = Math.min(1, Math.floor(t)), k = t - i, A = best(s, i), B = best(s, i + 1);
+function layer(n, s, y0, fov, b) {
+  const i = Math.min(1, Math.floor(t)), k = t - i, A = best(s, i, y0), B = best(s, i + 1, y0);
   let x = A?.x, y = B?.x, mix = k; if (k < .002) { y = x; mix = 0; } else if (k > .998) { x = y; mix = 0; } x ??= y; y ??= x;
   gl.activeTexture(gl.TEXTURE0 + n * 2); gl.bindTexture(gl.TEXTURE_2D, x || blank); gl.activeTexture(gl.TEXTURE1 + n * 2); gl.bindTexture(gl.TEXTURE_2D, y || blank);
   const th = Math.tan(fov / 2); gl.uniform2f(U['h' + n], th * cv.width / cv.height, th); gl.uniform3fv(U['f' + n], b.f); gl.uniform3fv(U['r' + n], b.r); gl.uniform3fv(U['u' + n], b.u); const F = fireOf(s); gl.uniform3fv(U['c' + n], F[0]); gl.uniform4fv(U['fire' + n], CALM ? [1, 0, 0, 0] : F[1]);
@@ -148,28 +175,43 @@ function frame(now) {
   if (playing) { playing.k += dt / 9; const k = Math.min(1, playing.k); tt = playing.from + (2 - playing.from) * (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2); t = tt; slider.value = tt; paintTime(); if (k >= 1) stopPlay(); }
   else t += (tt - t) * (1 - Math.exp(-dt * 6)); if (Math.abs(tt - t) < .002) t = tt;
   const B = basis(cam.yaw, cam.pitch); let m1 = 0, mz = 0, f0 = cam.fov, B0 = B;
-  if (hop) {
-    if (!hop.ready && load.bad?.has(key(hop.to, Math.round(t), 2048)) && !best(hop.to, Math.round(t))) { load.bad = null; hop = null; spots(); return place(B); }   // the picture would not come: stay here
+  if (hop && hop.swap) {
+    if (!hop.ready && load.bad?.has(key(hop.to, Math.round(t), 2048))) { load.bad = null; hop = null; looks(); spots(); link(cur, sty); }   // the picture would not come: keep the style we have
+    else {
+      if (!hop.ready && best(hop.to, Math.round(t), hop.sty)) { hop.ready = true; looks(); tabs(); }
+      if (hop.ready) hop.k += dt / (CALM ? .3 : .95); const k = Math.min(1, hop.k); m1 = layer(1, hop.to, hop.sty, cam.fov, B); mz = k * k * (3 - 2 * k);
+    }
+  } else if (hop) {
+    if (!hop.ready && load.bad?.has(key(hop.to, Math.round(t), 2048)) && !best(hop.to, Math.round(t))) { load.bad = null; hop = null; spots(); looks(); link(cur, sty); return place(B); }   // the picture would not come: stay here
     hop.k += dt / (CALM ? .35 : 1.25); const k = Math.min(1, hop.k), e = ease(k);
     if (!hop.ready && k > .35) { if (best(hop.to, Math.round(t))) { hop.ready = true; tabs(); } else hop.k = .35; }   // wait for the picture rather than fade to nothing
     cam.yaw = hop.y0 + hop.dy * Math.min(1, e * 1.6); cam.pitch = hop.p0 + (hop.p1 - hop.p0) * e; B0 = basis(cam.yaw, cam.pitch);
     f0 = cam.fov * (CALM ? 1 : 1 - .42 * e); const B1 = basis(hop.y1 + (CALM ? 0 : (1 - e) * .12), hop.p1);
-    m1 = layer(1, hop.to, cam.fov * (CALM ? 1 : 1.22 - .22 * e), B1); mz = Math.max(0, Math.min(1, (k - .38) / .42)); mz = mz * mz * (3 - 2 * mz);
+    m1 = layer(1, hop.to, hop.sty, cam.fov * (CALM ? 1 : 1.22 - .22 * e), B1); mz = Math.max(0, Math.min(1, (k - .38) / .42)); mz = mz * mz * (3 - 2 * mz);
   }
-  const m0 = layer(0, cur, f0, B0);
-  gl.viewport(0, 0, cv.width, cv.height); gl.uniform4f(U.m, m0, m1, mz, 0); { const hr = s => ST[s].one ? 2 : t, h = hop ? hr(cur) + (hr(hop.to) - hr(cur)) * mz : hr(cur), i = Math.min(1, Math.floor(h)), k = h - i; gl.uniform1f(U.lift, LIFT[i] + (LIFT[i + 1] - LIFT[i]) * k); gl.uniform4fv(U.grade, GRADE[i].map((v, j) => v + (GRADE[i + 1][j] - v) * k)); } gl.uniform1f(U.time, now / 1000 % 1000); gl.uniform1f(U.glow, (ST[hop && mz > .5 ? hop.to : cur].glow || 0) * Math.max(0, 1 - Math.abs(t - 1) * 1.6) * (hop ? Math.abs(1 - 2 * mz) : 1)); gl.uniform1f(U.dim, root.classList.contains('in') ? 1 : .0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (hop && hop.k >= 1) { cam.yaw = hop.y1; cam.pitch = hop.p1; cur = hop.to; hop = null; spots(); trim(); feed(); }
+  const m0 = layer(0, cur, sty, f0, B0);
+  gl.viewport(0, 0, cv.width, cv.height); gl.uniform4f(U.m, m0, m1, mz, 0); { let g = toneOf(cur); if (hop && mz > 0) { const g1 = toneOf(hop.to); g = g.map((v, j) => v + (g1[j] - v) * mz); } gl.uniform4f(U.grade, g[0], g[1], g[2], g[3]); gl.uniform1f(U.lift, g[4]); } gl.uniform1f(U.time, now / 1000 % 1000); gl.uniform1f(U.glow, (ST[hop && mz > .5 ? hop.to : cur].glow || 0) * Math.max(0, 1 - Math.abs(t - 1) * 1.6) * (hop ? Math.abs(1 - 2 * mz) : 1)); gl.uniform1f(U.dim, root.classList.contains('in') ? 1 : .0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (hop?.swap && hop.k >= 1) { const moved = hop.to !== cur; sty = hop.sty; cur = hop.to; hop = null; looks(); if (moved) spots(); trim(); feed(); }
+  if (hop && hop.k >= 1) { cam.yaw = hop.y1; cam.pitch = hop.p1; cur = hop.to; sty = hop.sty; hop = null; spots(); trim(); feed(); }
   place(B); if (sheet) me();
 }
 // ---------- moving between rooms ----------
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 function go(to, via) {
   if (hop || to === cur) return; enter();
-  const s = ST[to]; drift = false; cam.vy = cam.vp = 0;
+  const s = ST[to], c = ST[cur], other = !!s.p !== !!c.p; drift = false; cam.vy = cam.vp = 0; if (!c.p) kept = sty;
+  const y = s.p ? '' : other ? kept : sty;
+  if (other && s.at.every((v, i) => v === c.at[i])) { load.bad = null; hop = { to, sty: y, swap: 1, k: 0, ready: false }; marks.replaceChildren(); looks(); feed(); return link(to, y); }   // the same spot in the other plan: stay and watch the walls change
   let aim = cam.yaw; if (via) { const a = ST[cur].at; aim = Math.atan2(-(via[1] - a[0]), -(via[2] - a[1])); }   // turn towards the marker while stepping to it
-  hop = { to, k: 0, y0: cam.yaw, dy: wrap(aim - cam.yaw) * (via ? 1 : 0), p0: cam.pitch, p1: s.pitch * R, y1: (via ? via[3] : s.yaw) * R, ready: false };
-  marks.replaceChildren(); tabs(); feed(); history.replaceState(null, '', to === 'living' ? location.pathname : '?room=' + to);
+  hop = { to, sty: y, k: 0, y0: cam.yaw, dy: wrap(aim - cam.yaw) * (via ? 1 : 0), p0: cam.pitch, p1: s.pitch * R, y1: (via ? via[3] : s.yaw) * R, ready: false };
+  marks.replaceChildren(); tabs(); looks(); feed(); link(to, y);
 }
+function link(r, y) { const q = [r !== 'living' && 'room=' + r, y && 'look=' + y].filter(Boolean).join('&'); history.replaceState(null, '', q ? '?' + q : location.pathname); }
+function look(y) {
+  if (hop || y === sty) return; enter(); load.bad = null;
+  hop = { to: cur, sty: y, swap: 1, k: 0, ready: false }; looks(); feed(); link(cur, y);
+}
+const looks = () => { const y = hop ? hop.sty : sty, box = root.querySelector('.lk'), p = !!ST[hop ? hop.to : cur].p; root.classList.toggle('new', p); root.querySelector('.by').textContent = BY[p ? 1 : 0]; map(); root.querySelectorAll('[data-pl]').forEach(b => { const on = (b.dataset.pl === '1') === p; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); box.classList.toggle('wait', !!hop?.swap && !hop.ready); box.querySelectorAll('[data-lk]').forEach(b => { const on = b.dataset.lk === y; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); };
 let marks, slider, driftIn = 1, drag = null, held = null, open = false;
 function spots() {
   const a = ST[cur].at;
@@ -180,28 +222,36 @@ function spots() {
   tabs();
 }
 function place(b) {
-  const th = Math.tan(cam.fov / 2), w = innerWidth, h = innerHeight, low = h - (w < 760 ? 215 : 120);   // a floor marker just under the bar rests on top of it
+  const th = Math.tan(cam.fov / 2), w = innerWidth, h = innerHeight, low = h - (w < 760 ? 262 : 165);   // a floor marker just under the bar rests on top of it
   for (const e of marks.children) {
-    const d = e._d, z = d[0] * b.f[0] + d[1] * b.f[1] + d[2] * b.f[2], x = (d[0] * b.r[0] + d[2] * b.r[2]) / z / th, y = (d[0] * b.u[0] + d[1] * b.u[1] + d[2] * b.u[2]) / z / th, px = w / 2 + x * h / 2, y0 = h / 2 - y * h / 2, py = y0 > low && y0 < low + 150 ? low : y0, ok = z > .2 && px > 20 && px < w - 20 && py > 60 && py <= low;
+    const d = e._d, z = d[0] * b.f[0] + d[1] * b.f[1] + d[2] * b.f[2], x = (d[0] * b.r[0] + d[2] * b.r[2]) / z / th, y = (d[0] * b.u[0] + d[1] * b.u[1] + d[2] * b.u[2]) / z / th, px = w / 2 + x * h / 2, y0 = h / 2 - y * h / 2, py = y0 > low && y0 < low + 150 ? low : y0, ok = z > .2 && px > 52 && px < w - 52 && py > (w < 760 ? 122 : 84) && py <= low;
     e.classList.toggle('off', !ok); e.tabIndex = ok ? 0 : -1; if (ok) e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
   }
 }
-let P = null, sheet = false, shown = '';
+let P = null, sheet = false, why = false, shown = '', drawn = -1;
 const tabs = () => {
-  const s = hop?.ready ? hop.to : cur, S = ST[s], box = root.querySelector('.now'), rs = P ? S.ids.map(id => P.rooms.find(r => r.id === id)) : [], m = rs[0];
+  const s = hop?.ready ? hop.to : cur, S = ST[s], box = root.querySelector('.now'), rs = P ? S.ids.map(id => P[S.p ? 1 : 0].rooms.find(r => r.id === id)) : [], m = rs[0];
   if (shown !== s) { shown = s; box.firstElementChild.textContent = S.name; }
   box.lastElementChild.textContent = !m ? '' : [S.note, /^\d/.test(m.dims) && !m.dims.includes('·') ? m.dims + ' מ׳' : '', m.area ? m.area + ' מ״ר' : ''].filter(Boolean).join(' · ');
   root.querySelector('.tl').classList.toggle('mute', !!S.one); root.querySelector('.tl').inert = !!S.one;
   root.querySelectorAll('[data-st]').forEach(b => { const on = b.dataset.st === s; b.classList.toggle('on', on); if (b.tagName === 'BUTTON') b.setAttribute('aria-current', on ? 'true' : 'false'); });
 };
 async function plan() {   // the drawing comes from the same numbers the model is built from
-  if (P) return; const m = await import('./plan.js'); if (P) return; P = m;
-  const rc = id => P.rooms.find(r => r.id === id).rects.map(([a, b, c, d]) => `M${a} ${b}H${c}V${d}H${a}Z`).join(''), shape = (d, at) => `<g${at}><path class="e" d="${d}"/><path class="f" d="${d}"/></g>`;
-  root.querySelector('.map').innerHTML = `<svg viewBox="-5.7 -.8 28.1 16" aria-hidden="true">${shape(rc('service') + rc('laundry'), ' class="no"')}${Object.entries(ST).map(([k, v]) => shape(v.ids.map(rc).join(''), ` data-st="${k}"`)).join('')}${Object.values(ST).map(v => `<circle cx="${v.at[0]}" cy="${v.at[1]}" r=".17"/>`).join('')}<g class="me"><path d="M0 0L-1.5 -2.7A3.1 3.1 0 0 1 1.5 -2.7Z"/><circle r=".34"/></g></svg>`;
-  root.querySelector('.ls').innerHTML = GROUPS.map(([h, l]) => `<div><h3>${h}</h3>${l.map(k => `<button data-st="${k}">${ST[k].name}</button>`).join('')}</div>`).join('');
-  tabs();
+  if (P) return; const m = await Promise.all([import('./plan.js'), import('./plan-new.js')]); if (P) return; P = m; map();
+}
+function map() {   // the little plan and the list of the layout you are in
+  const p = ST[hop ? hop.to : cur].p ? 1 : 0; if (!P || p === drawn) return; drawn = p;
+  const rc = id => P[p].rooms.find(r => r.id === id).rects.map(([a, b, c, d]) => `M${a} ${b}H${c}V${d}H${a}Z`).join(''), shape = (d, at) => `<g${at}><path class="e" d="${d}"/><path class="f" d="${d}"/></g>`;
+  const own = Object.entries(ST).filter(([, v]) => !!v.p === !!p), spot = v => v.ids.length ? v.ids.map(rc).join('') : `M${v.at[0] - 1} ${v.at[1]}a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z`;
+  root.querySelector('.map').innerHTML = `<svg viewBox="-5.7 -.8 28.1 16" aria-hidden="true">${shape((p ? ['service', 'laundry', 'lobby', 'pass'] : ['service', 'laundry']).map(rc).join(''), ' class="no"')}${own.map(([k, v]) => shape(spot(v), ` data-st="${k}"`)).join('')}${own.map(([, v]) => `<circle cx="${v.at[0]}" cy="${v.at[1]}" r=".17"/>`).join('')}<g class="me"><path d="M0 0L-1.5 -2.7A3.1 3.1 0 0 1 1.5 -2.7Z"/><circle r=".34"/></g></svg>`;
+  root.querySelector('.ls').innerHTML = GROUPS[p].map(([h, l]) => `<div><h3>${h}</h3>${l.map(k => `<button data-st="${k}">${ST[k].name}</button>`).join('')}</div>`).join('');
+  tabs(); me();
 }
 function me() { const a = ST[hop && hop.k > .5 ? hop.to : cur].at; root.querySelector('.me')?.setAttribute('transform', `translate(${a[0]} ${a[1]}) rotate(${(-cam.yaw / R).toFixed(1)})`); }
+async function diff(on) {   // the two layouts side by side
+  const d = root.querySelector('.why'); if (on && !d.firstElementChild.nextElementSibling) d.insertAdjacentHTML('beforeend', (await import('./changes.js')).html);
+  why = on; root.classList.toggle('dif', on); d.inert = !on; for (const q of ['.top', '.ui', '.marks']) root.querySelector(q).inert = on; if (on) { rooms(false); stopPlay(); d.scrollTop = 0; d.querySelector('.shut').focus({ preventScroll: true }); } else root.querySelector('.chg').focus({ preventScroll: true });
+}
 async function rooms(on, back) {
   await plan(); sheet = on; root.classList.toggle('pick', on); const b = root.querySelector('.all'), p = root.querySelector('.sheet'); b.setAttribute('aria-expanded', on); p.inert = !on;
   if (on) { me(); (p.querySelector('button.on') || p.querySelector('button')).focus({ preventScroll: true }); } else if (back) b.focus({ preventScroll: true });
@@ -215,8 +265,9 @@ function play() { if (playing) return stopPlay(); if (tt > 1.9) { tt = t = 0; } 
 function enter() { if (started) return; started = true; root.classList.add('go'); zoom = 1; root.querySelector('.ui').inert = false; root.querySelector('.hero').inert = true; }
 function wire() {
   marks = root.querySelector('.marks'); slider = root.querySelector('.tl input');
-  root.querySelector('.ui').inert = true; root.querySelector('.sheet').inert = true; (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => plan().catch(() => { }));
-  root.addEventListener('click', e => { const b = e.target.closest('button,[data-st]'); if (!b) return; if (b.dataset.st) { go(b.dataset.st); if (innerWidth < 1100 || innerHeight < 620) rooms(false, true); } else if (b.matches('.all')) rooms(!sheet, true); else if (b.matches('.shut')) rooms(false, true); else if (b.dataset.tm) setTime(+b.dataset.tm); else if (b.matches('.play')) play(); else if (b.matches('.enter')) enter(); else if (b.matches('.to3d')) { window.__start = 'orbit'; model(); } });
+  { const box = root.querySelector('.lk'); box.innerHTML = (LOOKS.length > 1 ? LOOKS.map(([k, n]) => `<button data-lk="${k}"><i></i>${n}</button>`).join('') : '') + '<span><i></i>קלאסי מודרני</span>'; looks(); }
+  root.querySelector('.ui').inert = true; root.querySelector('.sheet').inert = root.querySelector('.why').inert = true; (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => plan().catch(() => { }));
+  root.addEventListener('click', e => { const b = e.target.closest('button,[data-st]'); if (!b) return; if (b.dataset.st) { go(b.dataset.st); if (innerWidth < 1100 || innerHeight < 620) rooms(false, true); } else if (b.matches('.all')) rooms(!sheet, true); else if (b.matches('.why .shut')) diff(false); else if (b.matches('.shut')) rooms(false, true); else if (b.matches('.chg')) diff(true); else if ('pl' in b.dataset) { if ((b.dataset.pl === '1') !== !!ST[cur].p) go(TWIN[cur]); } else if (b.dataset.tm) setTime(+b.dataset.tm); else if ('lk' in b.dataset) look(b.dataset.lk); else if (b.matches('.play')) play(); else if (b.matches('.enter')) enter(); else if (b.matches('.to3d')) { window.__start = 'orbit'; model(); } });
   slider.addEventListener('input', () => { stopPlay(); tt = t = +slider.value; paintTime(); feed(); });
   slider.addEventListener('change', () => { const n = Math.round(tt); if (Math.abs(tt - n) < .14) setTime(n); });
   root.querySelector('.sheet').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const k = e.target.closest('[data-st]')?.dataset.st; root.querySelectorAll('.sheet [data-st]').forEach(b => b.classList.toggle('hv', b.dataset.st === k)); });
@@ -233,7 +284,7 @@ function wire() {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); enter(); zoom = Math.max(.45, Math.min(1.25, zoom * Math.exp(e.deltaY * .0012))); }, { passive: false });
   const K = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }, down = new Set(), sum = () => { held = down.size ? [...down].reduce((a, k) => [a[0] + K[k][0], a[1] + K[k][1]], [0, 0]) : null; };
-  addEventListener('keydown', e => { if (!open || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && sheet) return rooms(false, true); if (K[e.key] && e.target !== slider) { e.preventDefault(); enter(); drift = false; down.add(e.key); sum(); } else if (e.key === '+' || e.key === '=') zoom = Math.max(.45, zoom * .88); else if (e.key === '-') zoom = Math.min(1.25, zoom * 1.14); });
+  addEventListener('keydown', e => { if (!open || e.metaKey || e.ctrlKey || e.altKey) return; if (why) { if (e.key === 'Escape') diff(false); return; } if (e.key === 'Escape' && sheet) return rooms(false, true); if (K[e.key] && e.target !== slider) { e.preventDefault(); enter(); drift = false; down.add(e.key); sum(); } else if (e.key === '+' || e.key === '=') zoom = Math.max(.45, zoom * .88); else if (e.key === '-') zoom = Math.min(1.25, zoom * 1.14); });
   addEventListener('keyup', e => { down.delete(e.key); sum(); }); addEventListener('blur', () => { down.clear(); held = null; });
   addEventListener('resize', () => open && size());
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; cancelAnimationFrame(raf); });
@@ -254,5 +305,5 @@ async function show() {
   const n0 = performance.now(); while (!best(cur, Math.round(t)) && performance.now() - n0 < 20000) await new Promise(f => setTimeout(f, 60));
   root.classList.add('in');
 }
-window.__pano = { show, model, go, setTime, cam, get rooms() { return Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v.go.map(g => [g[0], Math.atan2(-(g[1] - v.at[0]), -(g[2] - v.at[1])) / R])])); }, get state() { return { cur, t, tt, hop: !!hop, FULL, tex: [...tex.keys()], open }; }, still: (s, time, yaw, pitch, z = 1) => { enter(); drift = false; cur = s; hop = null; t = tt = time; slider.value = time; paintTime(); cam.yaw = yaw * R; cam.pitch = pitch * R; cam.vy = cam.vp = 0; zoom = z; cam.fov = baseFov() * z; spots(); feed(); } };
+window.__pano = { show, model, go, look, setTime, cam, looks: LOOKS.map(l => l[0]), get rooms() { return Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v.go.map(g => [g[0], Math.atan2(-(g[1] - v.at[0]), -(g[2] - v.at[1])) / R])])); }, get state() { return { cur, sty, t, tt, hop: !!hop, FULL, tex: [...tex.keys()], open }; }, still: (s, time, yaw, pitch, z = 1) => { enter(); drift = false; cur = s; hop = null; t = tt = time; slider.value = time; paintTime(); cam.yaw = yaw * R; cam.pitch = pitch * R; cam.vy = cam.vp = 0; zoom = z; cam.fov = baseFov() * z; if (ST[s].p) sty = ''; spots(); looks(); feed(); } };
 if (DIRECT) model(); else show().catch(e => { console.error(e); model(); });

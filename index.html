@@ -18,18 +18,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* opening: 360° stills */
 body.pano>*:not(#pano){display:none!important}
-#pano{position:fixed;inset:0;background:#0d0c0b;overflow:hidden;user-select:none;-webkit-user-select:none;--out:cubic-bezier(.16,1,.3,1)}
+#pano{position:fixed;inset:0;background:#0d0c0b;overflow:hidden;overflow:clip;user-select:none;-webkit-user-select:none;--out:cubic-bezier(.16,1,.3,1)}
 #pano[hidden]{display:none}
 #pc{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;opacity:0;transition:opacity 1.4s ease}
 #pano.in #pc{opacity:1}#pano.grab #pc{cursor:grabbing}
-#pano .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(10,8,7,.82),rgba(10,8,7,.4) 15%,transparent 34%),linear-gradient(180deg,rgba(10,8,7,.5),transparent 17%)}
+#pano .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(10,8,7,.84),rgba(10,8,7,.5) 15%,transparent 38%),linear-gradient(180deg,rgba(10,8,7,.5),transparent 17%)}
 #pano .top{position:absolute;inset-inline:36px;top:26px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 #pano .top>*{pointer-events:auto}
 #pano .top strong{font:500 24px/1 'Frank Ruhl Libre',serif;opacity:0;transition:opacity .7s .25s}
 #pano.go .top strong{opacity:1}
-#pano .to3d{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:999px;font-weight:600;font-size:15px;background:rgba(16,13,11,.5);border:1px solid rgba(255,255,255,.2);transition:background .2s,border-color .2s}
-#pano .to3d:hover{background:rgba(16,13,11,.78);border-color:rgba(255,255,255,.4)}
-#pano .to3d svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+#pano .to{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:999px;font-weight:600;font-size:15px;background:rgba(16,13,11,.5);border:1px solid rgba(255,255,255,.2);transition:background .2s,border-color .2s}
+#pano .to:hover{background:rgba(16,13,11,.78);border-color:rgba(255,255,255,.4)}
+#pano .to svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
 #pano .hero{position:absolute;inset-inline-start:max(36px,5vw);bottom:max(44px,7vh);max-width:min(780px,calc(100vw - 48px));transition:opacity .5s,transform .8s var(--out)}
 #pano .hero h1{font:400 clamp(58px,10.5vw,158px)/.92 'Frank Ruhl Libre',serif;letter-spacing:-.03em;margin:0 0 20px;white-space:nowrap}
 #pano .hero p{font-size:clamp(17px,1.5vw,21px);line-height:1.5;margin:0 0 26px;max-width:30em;text-wrap:balance}
@@ -38,7 +38,7 @@ body.pano>*:not(#pano){display:none!important}
 #pano .enter{min-height:54px;padding:0 30px;border-radius:999px;background:var(--ink);color:#17130f;font-weight:700;font-size:17px}
 #pano .enter:hover{background:#fff}
 #pano.go .hero{opacity:0;transform:translateY(20px);pointer-events:none}
-#pano .ui{position:absolute;inset-inline:36px;bottom:26px;display:grid;grid-template-columns:1fr minmax(300px,440px) 1fr;align-items:end;gap:36px;opacity:0;transform:translateY(24px);transition:opacity .7s .25s,transform .9s .25s var(--out);pointer-events:none}
+#pano .ui{position:absolute;inset-inline:36px;bottom:26px;display:grid;grid-template-columns:1fr minmax(300px,450px) 1fr;align-items:end;gap:36px;opacity:0;transform:translateY(24px);transition:opacity .7s .25s,transform .9s .25s var(--out);pointer-events:none}
 #pano.go .ui{opacity:1;transform:none}#pano.go .ui button,#pano.go .ui input{pointer-events:auto}
 #pano .rm{display:flex;align-items:end;gap:26px}
 #pano .now strong{display:block;font:400 36px/1 'Frank Ruhl Libre',serif;white-space:nowrap}
@@ -60,6 +60,13 @@ body.pano>*:not(#pano){display:none!important}
 #pano .ls h3{margin:0 0 2px;font-size:13px;font-weight:600;color:rgba(244,239,232,.66)}
 #pano .ls button{display:block;width:100%;padding:7px 0;text-align:start;font-size:16.5px;line-height:1.35;white-space:nowrap;color:rgba(244,239,232,.9);text-underline-offset:6px;text-decoration:underline transparent;text-decoration-thickness:1.5px;transition:text-decoration-color .2s}
 #pano .ls button.hv{color:#fff;text-decoration-color:rgba(255,255,255,.5)}#pano .ls button.on{color:#fff;font-weight:700;text-decoration-color:var(--accent)}
+#pano .lk{display:flex;justify-content:space-between;gap:4px;margin-bottom:10px}#pano .lk[hidden]{display:none}
+#pano .lk button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 2px;font-size:15px;font-weight:600;white-space:nowrap;color:rgba(244,239,232,.72);transition:color .25s}
+#pano .lk button:hover,#pano .lk button.on{color:#fff}
+#pano .lk i{width:22px;height:22px;border-radius:50%;flex:none;border:1.5px solid rgba(255,255,255,.35);transition:box-shadow .25s,border-color .25s;background:linear-gradient(120deg,var(--a) 50%,var(--b) 50%)}
+#pano .lk [data-lk=""]{--a:#7a4f33;--b:#d9c9b2}#pano .lk [data-lk=jap]{--a:#d8b88f;--b:#8c9080}#pano .lk [data-lk=med]{--a:#b9623d;--b:#2f6a86}#pano .lk [data-lk=noir]{--a:#16382d;--b:#6b211f}
+#pano .lk .on i{border-color:#fff;box-shadow:0 0 0 2.5px rgba(20,16,13,.9),0 0 0 4px #fff}#pano .lk.wait .on i{animation:lk 1s ease-in-out infinite alternate}
+@keyframes lk{to{opacity:.45}}
 #pano .tl{transition:opacity .4s}#pano .tl.mute{opacity:.3}
 #pano .tl{display:flex;align-items:end;gap:14px}
 #pano .tk{flex:1}
@@ -77,6 +84,24 @@ body.pano>*:not(#pano){display:none!important}
 #pano .play:hover{background:rgba(255,255,255,.12)}#pano .play svg{width:20px;height:20px;fill:currentColor}
 #pano .play .b,#pano .play[aria-pressed=true] .a{display:none}#pano .play[aria-pressed=true] .b{display:block}
 #pano .by{margin:0;font-size:12.5px;line-height:1.4;color:rgba(244,239,232,.78);max-width:30em;justify-self:end}
+#pano .pl{position:absolute;left:50%;transform:translateX(-50%);display:flex;padding:3px;border-radius:999px;background:rgba(16,13,11,.5);border:1px solid rgba(255,255,255,.2);opacity:0;transition:opacity .7s .25s}
+#pano.go .pl{opacity:1}#pano:not(.go) .pl{visibility:hidden}
+#pano .pl button{min-height:40px;padding:0 18px;border-radius:999px;font-weight:600;font-size:15px;white-space:nowrap;color:rgba(244,239,232,.84);transition:background .3s,color .3s}
+#pano .pl button:hover{color:#fff}#pano .pl .on,#pano .pl .on:hover{background:var(--ink);color:#17130f}
+#pano.new .to3d,#pano:not(.new) .chg{display:none}
+#pano .go2{display:flex;flex-wrap:wrap;gap:12px}#pano .enter.alt{background:rgba(16,13,11,.45);color:var(--ink);border:1px solid rgba(255,255,255,.45)}#pano .enter.alt:hover{background:rgba(16,13,11,.8);border-color:#fff}
+#pano .lk span{display:none;align-items:center;gap:8px;min-height:40px;font-size:15px;font-weight:600;margin-inline:auto}#pano .lk span i{--a:#f2ece0;--b:#60735f;border-color:#fff}
+#pano.new .lk button{display:none}#pano.new .lk span{display:flex}
+#pano .why{position:absolute;inset:0;margin:auto;width:min(1180px,calc(100vw - 72px));height:fit-content;max-height:calc(100dvh - 56px);overflow:auto;padding:34px 40px 30px;border-radius:22px;background:#17130f;opacity:0;visibility:hidden;transform:translateY(18px);transition:opacity .25s,transform .5s var(--out),visibility 0s .25s;user-select:text;-webkit-user-select:text}
+#pano.dif .why{opacity:1;visibility:visible;transform:none;transition:opacity .3s,transform .6s var(--out)}#pano.dif .ui,#pano.dif .top,#pano.dif .marks{opacity:.12;transition:opacity .3s}
+#pano .why h2{margin:0 0 20px;font:400 40px/1.05 'Frank Ruhl Libre',serif}#pano .why .two{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+#pano .why figure{margin:0}#pano .why figcaption{margin-bottom:8px;font-weight:700;font-size:17px}#pano .why svg:not(.shut svg){display:block;width:100%;height:auto}
+#pano .why .fl{fill:#2c2620}#pano .why .hot{fill:#5d4b35}#pano .why .w{fill:#d9cfc0}#pano .why .sw{fill:#9b917f}#pano .why .gl{fill:#7fa8b8}#pano .why .dr{fill:none;stroke:#a89d8c;stroke-width:.06}
+#pano .why .ln{stroke-width:.24;fill:none}#pano .why figure:first-child .ln{stroke:#e5705a;stroke-dasharray:.34 .2}#pano .why figure:last-child .ln{stroke:#8fd0a5}
+#pano .why .nm{font:600 .62px Assistant,sans-serif;fill:#e9e1d4;text-anchor:middle}#pano .why .no circle{fill:var(--accent)}#pano .why .no text{font:700 .95px Assistant,sans-serif;fill:#17130f;text-anchor:middle}
+#pano .why .key{display:flex;flex-wrap:wrap;gap:6px 24px;margin:14px 0 18px;font-size:14px;color:rgba(244,239,232,.82)}#pano .why .key span{display:flex;align-items:center;gap:9px}#pano .why .key i{width:24px;height:5px}#pano .why .a{background:repeating-linear-gradient(90deg,#e5705a 0 8px,transparent 8px 12px)}#pano .why .b{background:#8fd0a5}#pano .why .c{background:#9b917f}
+#pano .why ol{list-style:none;counter-reset:n;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:14px 30px}#pano .why li{counter-increment:n;position:relative;padding-inline-start:40px;font-size:16px;line-height:1.5;color:rgba(244,239,232,.86)}#pano .why li::before{content:counter(n);position:absolute;inset-inline-start:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#17130f;font-weight:700;font-size:15px;line-height:26px;text-align:center}#pano .why li b{color:#fff}
+#pano .why .sum{margin:20px 0 0;font-size:18px;font-weight:600;line-height:1.5;text-wrap:balance}#pano .why .cav{margin:8px 0 0;font-size:14.5px;color:rgba(244,239,232,.78);max-width:62em}
 #pano .marks{position:absolute;left:0;top:0;direction:ltr;opacity:0;transition:opacity .5s}
 #pano.go .marks{opacity:1}#pano:not(.go) .marks{pointer-events:none}
 #pano .mk{position:absolute;left:0;top:0;width:0;height:0;padding:0;transition:opacity .25s}
@@ -90,14 +115,16 @@ body.pano>*:not(#pano){display:none!important}
 @media (max-width:1100px){#pano .ui{grid-template-columns:auto 1fr;gap:14px 36px}#pano .by{grid-column:1/-1;justify-self:start;max-width:none}}
 @media (max-width:760px){
   #pano .shade{background:linear-gradient(0deg,rgba(10,8,7,.9),rgba(10,8,7,.68) 24%,rgba(10,8,7,.3) 36%,transparent 52%),linear-gradient(180deg,rgba(10,8,7,.5),transparent 15%)}
-  #pano .top{inset-inline:16px;top:14px}#pano .top strong{font-size:21px}#pano .to3d{font-size:14px;padding:0 14px}
+  #pano .top{inset-inline:16px;top:14px}#pano .top strong{font-size:21px}#pano .to{font-size:14px;padding:0 14px}
   #pano .hero{inset-inline-start:20px;bottom:40px}#pano .hero h1{font-size:clamp(52px,17vw,76px);margin-bottom:14px}#pano .hero p{margin-bottom:20px}
   #pano .ui{inset-inline:20px;bottom:max(14px,env(safe-area-inset-bottom));grid-template-columns:1fr;gap:8px}
   #pano .rm{justify-content:space-between;gap:12px}#pano .now strong{font-size:31px}#pano .now small{font-size:13.5px;margin-top:5px}
   #pano .sheet{inset-inline:10px;bottom:10px;width:auto;max-height:calc(100dvh - 90px);padding:20px 20px 14px;z-index:2}#pano .map{padding-top:26px}#pano .ls{gap:0 10px}#pano .ls button{font-size:16px;min-height:44px;padding:9px 0}
-  #pano .by{font-size:11.5px;line-height:1.35}
+  #pano .pl{top:54px;left:0;right:0;transform:none;width:max-content;margin-inline:auto}#pano .pl button{min-height:38px;padding:0 15px;font-size:14.5px}#pano .enter{padding:0 24px}
+  #pano .why{width:auto;inset:10px;height:auto;max-height:none;padding:22px 18px}#pano .why h2{font-size:31px;margin-bottom:14px;padding-inline-end:40px}#pano .why .two,#pano .why ol{grid-template-columns:1fr;gap:16px}#pano .why .nm{display:none}#pano .why .no circle{r:.86px}#pano .why .no text{font-size:1.2px}#pano .why .key{gap:4px 18px}#pano .why .sum{font-size:17px}
+  #pano .by{font-size:11.5px;line-height:1.35}#pano .lk{margin-bottom:2px}#pano .lk button{gap:6px;font-size:14.5px;min-height:44px}#pano .lk i{width:18px;height:18px}
 }
-@media (max-height:480px){#pano .top{top:10px}#pano .ui{bottom:10px;grid-template-columns:auto 1fr;gap:4px 28px}#pano .by{display:none}#pano .rm{gap:16px}#pano .now strong{font-size:25px}#pano .now small{display:none}#pano .sheet{inset-inline:16px;bottom:10px;width:auto;max-width:640px;max-height:calc(100dvh - 20px);padding:14px 18px;z-index:2;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center}#pano .ls{margin:0;gap:0 16px;padding-inline-end:34px}#pano .ls button{font-size:15px;padding:6px 0}#pano .hero{bottom:18px}#pano .hero h1{font-size:56px;margin-bottom:8px}#pano .hero p{margin-bottom:12px;font-size:15px}#pano .enter{min-height:46px}}
+@media (max-height:480px){#pano .pl button{min-height:36px;font-size:14px;padding:0 13px}#pano .top{top:10px}#pano .ui{bottom:10px;grid-template-columns:auto 1fr;gap:4px 28px}#pano .by{display:none}#pano .rm{gap:16px}#pano .now strong{font-size:25px}#pano .now small{display:none}#pano .lk{margin-bottom:0}#pano .lk button{min-height:34px}#pano .sheet{inset-inline:16px;bottom:10px;width:auto;max-width:640px;max-height:calc(100dvh - 20px);padding:14px 18px;z-index:2;display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center}#pano .ls{margin:0;gap:0 16px;padding-inline-end:34px}#pano .ls button{font-size:15px;padding:6px 0}#pano .hero{bottom:18px}#pano .hero h1{font-size:56px;margin-bottom:8px}#pano .hero p{margin-bottom:12px;font-size:15px}#pano .enter{min-height:46px}}
 @media (prefers-reduced-motion:reduce){#pano .mk i::after{display:none}}
 #c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .labels{position:fixed;inset:0;z-index:1;direction:ltr}
@@ -326,21 +353,23 @@ body[data-mode=walk] #disc,body[data-mode=tour] #disc{display:none}
   <canvas id="pc" aria-label="תמונת 360 מעלות של הדירה. גרירה או מקשי החצים מסובבים את המבט"></canvas>
   <div class="shade"></div>
   <div class="marks"></div>
-  <header class="top"><strong>פנטהאוז PH3</strong><button class="to3d">הדירה המלאה בתלת־ממד<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button></header>
+  <header class="top"><strong>פנטהאוז PH3</strong><div class="pl" role="group" aria-label="תוכנית הדירה"><button data-pl="0">התוכנית היום</button><button data-pl="1">התוכנית החדשה</button></div><button class="chg to"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v14H4zM14 5h6v14h-6zM14 11h6M7 5v6"/></svg>מה השתנה</button><button class="to3d to">הדירה המלאה בתלת־ממד<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button></header>
   <section class="hero">
     <h1>פנטהאוז PH3</h1>
     <p>שישה חדרים בקומה 22 ומרפסת של 83 מ״ר, עם קו הרקיע של תל אביב ממערב.</p>
-    <button class="enter">להיכנס לדירה</button>
+    <div class="go2"><button class="enter">להיכנס לדירה</button><button class="enter alt" data-pl="1">לתוכנית החדשה</button></div>
   </section>
   <div class="ui">
     <div class="rm"><div class="now" aria-live="polite"><strong>סלון</strong><small></small></div><button class="all" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4h17v16h-17zM3.5 11h7M10.5 4v4M10.5 11v3.5M10.5 17.5V20M14.5 14.5h6"/></svg>כל החדרים</button></div>
+    <div class="mid"><div class="lk" role="group" aria-label="סגנון העיצוב"></div>
     <div class="tl" role="group" aria-label="שעה ביום">
       <button class="play" aria-pressed="false" aria-label="מיום ללילה, ניגון אוטומטי"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M8 5l11 7-11 7z"/><path class="b" d="M8 5h3v14H8zM14 5h3v14h-3z"/></svg></button>
       <div class="tk"><div class="lb"><button data-tm="0">יום</button><button data-tm="1">שקיעה</button><button data-tm="2">לילה</button></div><input type="range" min="0" max="2" step="0.01" value="1" aria-label="שעה ביום"></div>
-    </div>
+    </div></div>
     <p class="by">הדמיה עצמאית לפי מידות תוכנית המכר. הריהוט, החומרים והנוף להמחשה בלבד. לא חומר רשמי של היזם.</p>
   </div>
   <nav class="sheet" id="sheet" aria-label="כל החדרים"><button class="shut" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="map"></div><div class="ls"></div></nav>
+  <section class="why" role="dialog" aria-modal="true" aria-labelledby="whyh"><button class="shut" aria-label="סגירה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></section>
 </main>
 <div id="loader"><div class="in"><h2>פנטהאוז PH3</h2><p>בונה את הדירה לפי התוכנית</p><div id="loadbar"><i></i></div><div id="loadtxt">טוען…</div></div></div>
 <canvas id="c" aria-label="הדמיית תלת־ממד של הדירה"></canvas>
