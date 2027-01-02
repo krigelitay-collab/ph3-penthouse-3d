@@ -29,7 +29,7 @@
 - **קוד:** המאגר הזה, https://github.com/krigelitay-collab/ph3-penthouse-3d, ענף `main`. המשתמש ביקש לדחוף ישר ל־main, בלי PR.
 - **האתר ב־claude.ai:** https://claude.ai/artifact/VBo868GaMS2j4vBxaJpqw8
   - slug: `e441be77-03be-4253-89eb-e1a0407f5bcb`
-  - הגרסה האחרונה: `1798892833-2662`. אם היא השתנתה, לבדוק עם get_artifact.
+  - הגרסה האחרונה: `1798893006-6735`. אם היא השתנתה, לבדוק עם get_artifact.
   - מעדכנים עם `publish_files` במצב patch, מהקבצים המקומיים, עם `base_version`. הקריאה (`read`) היא owner.
 - **האתר הציבורי ב־GitHub Pages פעיל:** https://krigelitay-collab.github.io/ph3-penthouse-3d/
   - כל דחיפה ל־`main` מעדכנת אותו תוך דקה או שתיים. המאגר ציבורי, באישור המשתמש.

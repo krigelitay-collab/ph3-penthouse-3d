@@ -27,6 +27,7 @@ const root = $('#pano'), cv = $('#pc');
 let gl, prog, U = {}, started = false, dirty = true, raf = 0;
 const cam = { yaw: -128 * R, pitch: -6 * R, fov: 0, vy: 0, vp: 0 };
 let cur = qs.get('room') in ST ? qs.get('room') : 'living', t = 1, tt = 1, hop = null, drift = !CALM, playing = null, zoom = 1, last = 0;
+cam.yaw = ST[cur].yaw * R; cam.pitch = ST[cur].pitch * R;   // a link to a room opens on that room's own view
 
 // ---------- textures ----------
 let FULL = 4096;
