@@ -197,8 +197,10 @@ function frame(now) {
 }
 // ---------- moving between rooms ----------
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// until its picture has arrived a move can still be called off, or give way to another one
+const stay = () => { hop = null; spots(); looks(); link(cur, sty); feed(); };
 function go(to, via) {
-  if (hop || to === cur) return; enter();
+  if (hop ? hop.ready || to === hop.to : to === cur) return; enter(); if (to === cur) return stay(); hop = null;
   const s = ST[to], c = ST[cur], other = !!s.p !== !!c.p; drift = false; cam.vy = cam.vp = 0; if (!c.p) kept = sty;
   const y = s.p ? '' : other ? kept : sty;
   if (other && s.at.every((v, i) => v === c.at[i])) { load.bad = null; hop = { to, sty: y, swap: 1, k: 0, ready: false }; marks.replaceChildren(); looks(); feed(); return link(to, y); }   // the same spot in the other plan: stay and watch the walls change
@@ -208,7 +210,7 @@ function go(to, via) {
 }
 function link(r, y) { const q = [r !== 'living' && 'room=' + r, y && 'look=' + y].filter(Boolean).join('&'); history.replaceState(null, '', q ? '?' + q : location.pathname); }
 function look(y) {
-  if (hop || y === sty) return; enter(); load.bad = null;
+  if (hop ? hop.ready || hop.to !== cur || y === hop.sty : y === sty) return; enter(); load.bad = null; if (y === sty) return stay();
   hop = { to: cur, sty: y, swap: 1, k: 0, ready: false }; looks(); feed(); link(cur, y);
 }
 const looks = () => { const y = hop ? hop.sty : sty, box = root.querySelector('.lk'), p = !!ST[hop ? hop.to : cur].p; root.classList.toggle('new', p); root.querySelector('.by').textContent = BY[p ? 1 : 0]; map(); root.querySelectorAll('[data-pl]').forEach(b => { const on = (b.dataset.pl === '1') === p; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); box.classList.toggle('wait', !!hop?.swap && !hop.ready); box.querySelectorAll('[data-lk]').forEach(b => { const on = b.dataset.lk === y; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); };
@@ -249,7 +251,7 @@ function map() {   // the little plan and the list of the layout you are in
 }
 function me() { const a = ST[hop && hop.k > .5 ? hop.to : cur].at; root.querySelector('.me')?.setAttribute('transform', `translate(${a[0]} ${a[1]}) rotate(${(-cam.yaw / R).toFixed(1)})`); }
 async function diff(on) {   // the two layouts side by side
-  const d = root.querySelector('.why'); if (on && !d.firstElementChild.nextElementSibling) d.insertAdjacentHTML('beforeend', (await import('./changes.js')).html);
+  const d = root.querySelector('.why'); if (on && !d.firstElementChild.nextElementSibling) { const m = await import('./changes.js').catch(() => 0); if (!m) return; if (!d.firstElementChild.nextElementSibling) d.insertAdjacentHTML('beforeend', m.html); }
   why = on; root.classList.toggle('dif', on); d.inert = !on; for (const q of ['.top', '.ui', '.marks']) root.querySelector(q).inert = on; if (on) { rooms(false); stopPlay(); d.scrollTop = 0; d.querySelector('.shut').focus({ preventScroll: true }); } else root.querySelector('.chg').focus({ preventScroll: true });
 }
 async function rooms(on, back) {
@@ -266,8 +268,8 @@ function enter() { if (started) return; started = true; root.classList.add('go')
 function wire() {
   marks = root.querySelector('.marks'); slider = root.querySelector('.tl input');
   { const box = root.querySelector('.lk'); box.innerHTML = (LOOKS.length > 1 ? LOOKS.map(([k, n]) => `<button data-lk="${k}"><i></i>${n}</button>`).join('') : '') + '<span><i></i>קלאסי מודרני</span>'; looks(); }
-  root.querySelector('.ui').inert = true; root.querySelector('.sheet').inert = root.querySelector('.why').inert = true; (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => plan().catch(() => { }));
-  root.addEventListener('click', e => { const b = e.target.closest('button,[data-st]'); if (!b) return; if (b.dataset.st) { go(b.dataset.st); if (innerWidth < 1100 || innerHeight < 620) rooms(false, true); } else if (b.matches('.all')) rooms(!sheet, true); else if (b.matches('.why .shut')) diff(false); else if (b.matches('.shut')) rooms(false, true); else if (b.matches('.chg')) diff(true); else if ('pl' in b.dataset) { if ((b.dataset.pl === '1') !== !!ST[cur].p) go(TWIN[cur]); } else if (b.dataset.tm) setTime(+b.dataset.tm); else if ('lk' in b.dataset) look(b.dataset.lk); else if (b.matches('.play')) play(); else if (b.matches('.enter')) enter(); else if (b.matches('.to3d')) { window.__start = 'orbit'; model(); } });
+  root.querySelector('.ui').inert = true; root.querySelector('.sheet').inert = root.querySelector('.why').inert = true; (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => plan().then(() => import('./changes.js')).catch(() => { }));
+  root.addEventListener('click', e => { const b = e.target.closest('button,[data-st]'); if (!b) return; if (b.dataset.st) { go(b.dataset.st); if (innerWidth < 1100 || innerHeight < 620) rooms(false, true); } else if (b.matches('.all')) rooms(!sheet, true); else if (b.matches('.why .shut')) diff(false); else if (b.matches('.shut')) rooms(false, true); else if (b.matches('.chg')) diff(true); else if ('pl' in b.dataset) { const p = b.dataset.pl === '1', to = hop ? hop.to : cur; if (p !== !!ST[to].p) go(p === !!ST[cur].p ? cur : TWIN[to]); } else if (b.dataset.tm) setTime(+b.dataset.tm); else if ('lk' in b.dataset) look(b.dataset.lk); else if (b.matches('.play')) play(); else if (b.matches('.enter')) enter(); else if (b.matches('.to3d')) { window.__start = 'orbit'; model(); } });
   slider.addEventListener('input', () => { stopPlay(); tt = t = +slider.value; paintTime(); feed(); });
   slider.addEventListener('change', () => { const n = Math.round(tt); if (Math.abs(tt - n) < .14) setTime(n); });
   root.querySelector('.sheet').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const k = e.target.closest('[data-st]')?.dataset.st; root.querySelectorAll('.sheet [data-st]').forEach(b => b.classList.toggle('hv', b.dataset.st === k)); });
